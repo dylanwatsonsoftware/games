@@ -206,6 +206,7 @@
       gap: 6px;
     }
     .athlete-btn {
+      position: relative;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -228,6 +229,18 @@
       background: #1a2e26;
       border-color: #22c55e;
       box-shadow: 0 0 10px rgba(34, 197, 94, 0.4);
+    }
+    .save-round-badge {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      background: #15803d;
+      border: 1px solid #86efac;
+      color: #ffffff;
+      font-size: 6.5px;
+      padding: 2px 4px;
+      border-radius: 4px;
+      pointer-events: none;
     }
     .portrait-canvas {
       width: 44px;
@@ -970,7 +983,7 @@ const ATHLETES = [
 ];
 
 const LEADERBOARD_STORAGE_KEY = 'charlies_beastmaster_leaderboard_v5';
-const ACTIVE_RUN_STORAGE_KEY = 'charlies_beastmaster_active_run_v1';
+const FAMILY_SAVES_STORAGE_KEY = 'charlies_beastmaster_family_saves_v1';
 
 function loadSavedLeaderboard() {
   try {
@@ -986,6 +999,48 @@ function loadSavedLeaderboard() {
 function saveLeaderboard(entries) {
   try {
     localStorage.setItem(LEADERBOARD_STORAGE_KEY, JSON.stringify(entries.slice(0, 10)));
+  } catch (e) {}
+}
+
+function loadAllFamilySaves() {
+  try {
+    const raw = localStorage.getItem(FAMILY_SAVES_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch (e) {}
+  return {};
+}
+
+function getFamilySaveSlot(athleteId) {
+  const saves = loadAllFamilySaves();
+  const slot = saves[String(athleteId)];
+  if (!slot || typeof slot.round !== 'number' || slot.round < 1) return null;
+  return slot;
+}
+
+function saveActiveRunState(overrideRound = null) {
+  try {
+    const saves = loadAllFamilySaves();
+    const targetRound = overrideRound !== null ? overrideRound : GameState.round;
+    saves[String(GameState.selectedAthlete.id)] = {
+      round: targetRound,
+      cumulativeScore: GameState.totalTournamentScore,
+      doOverUsed: !GameState.sessionDoOverAvailable,
+      countryId: GameState.selectedCountry.code,
+      athleteId: GameState.selectedAthlete.id,
+      timestamp: Date.now()
+    };
+    localStorage.setItem(FAMILY_SAVES_STORAGE_KEY, JSON.stringify(saves));
+  } catch (e) {}
+}
+
+function clearActiveRunState(athleteId = GameState.selectedAthlete.id) {
+  try {
+    const saves = loadAllFamilySaves();
+    delete saves[String(athleteId)];
+    localStorage.setItem(FAMILY_SAVES_STORAGE_KEY, JSON.stringify(saves));
   } catch (e) {}
 }
 
@@ -3195,6 +3250,34 @@ function selectAthleteById(id) {
   document.querySelectorAll('.athlete-btn').forEach((b) => {
     b.classList.toggle('selected', Number(b.dataset.athleteId) === id);
   });
+
+  // Sync country to the athlete's saved team if they have an active save slot
+  const savedSlot = getFamilySaveSlot(id);
+  if (savedSlot && savedSlot.countryId) {
+    selectCountryByCode(savedSlot.countryId);
+  }
+  refreshResumeBannerUI();
+}
+
+function refreshAthleteSaveBadges() {
+  const saves = loadAllFamilySaves();
+  document.querySelectorAll('.athlete-btn').forEach((btn) => {
+    const id = btn.dataset.athleteId;
+    const existingBadge = btn.querySelector('.save-round-badge');
+    const slot = saves[id];
+    if (slot && (slot.round > 1 || slot.cumulativeScore > 0)) {
+      if (existingBadge) {
+        existingBadge.textContent = `R${slot.round}`;
+      } else {
+        const badge = document.createElement('span');
+        badge.className = 'save-round-badge';
+        badge.textContent = `R${slot.round}`;
+        btn.appendChild(badge);
+      }
+    } else if (existingBadge) {
+      existingBadge.remove();
+    }
+  });
 }
 
 function initSetupUI() {
@@ -3228,7 +3311,7 @@ function initSetupUI() {
     countryGrid.appendChild(btn);
   });
 
-  // Populate 6 Family Character buttons (Names + Portraits ONLY, no age/role subtitles)
+  // Populate 6 Family Character buttons (Names + Portraits + Active Save Badge)
   ATHLETES.forEach((athlete) => {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -3249,6 +3332,8 @@ function initSetupUI() {
     btn.appendChild(label);
     athleteGrid.appendChild(btn);
   });
+
+  refreshAthleteSaveBadges();
 
   // Event delegation so clicks/taps always register cleanly
   countryGrid.addEventListener('click', (e) => {
@@ -3421,21 +3506,11 @@ function showFinalRoundSummary(result, usedDoOver) {
 
   GameState.totalTournamentScore += result.total;
 
-  // Persist progress immediately when advancing or failing so tab closes never lose progress
+  // Persist this specific family member's progress immediately when advancing or clear their slot on Game Over
   if (passed) {
-    try {
-      const nextPayload = {
-        round: GameState.round + 1,
-        cumulativeScore: GameState.totalTournamentScore,
-        doOverUsed: !GameState.sessionDoOverAvailable,
-        countryId: GameState.selectedCountry.code,
-        athleteId: GameState.selectedAthlete.id,
-        timestamp: Date.now()
-      };
-      localStorage.setItem(ACTIVE_RUN_STORAGE_KEY, JSON.stringify(nextPayload));
-    } catch (e) {}
+    saveActiveRunState(GameState.round + 1);
   } else {
-    clearActiveRunState();
+    clearActiveRunState(GameState.selectedAthlete.id);
   }
 
   GameState.leaderboard.push({
@@ -3492,7 +3567,7 @@ function showFinalRoundSummary(result, usedDoOver) {
 
 function resetToSetupScreen() {
   clearAllTouchInputs();
-  clearActiveRunState();
+  clearActiveRunState(GameState.selectedAthlete.id);
   GameState.round = 1;
   GameState.totalTournamentScore = 0;
   GameState.sessionDoOverAvailable = true;
@@ -3501,6 +3576,7 @@ function resetToSetupScreen() {
   document.getElementById('setup-round-badge').textContent = `ROUND 1 • GOAL: ${getRoundGoal(1)} PTS`;
   document.getElementById('confirm-reset-bar').classList.add('hidden');
   document.getElementById('screen-round-end').classList.add('hidden');
+  refreshAthleteSaveBadges();
   refreshResumeBannerUI();
   document.getElementById('screen-setup').classList.remove('hidden');
 }
@@ -3511,12 +3587,12 @@ function refreshResumeBannerUI() {
   const resumeBtn = document.getElementById('btn-resume-saved-run');
   if (!banner || !details || !resumeBtn) return;
 
-  const saved = loadActiveRunState();
+  const saved = getFamilySaveSlot(GameState.selectedAthlete.id);
   if (saved && (saved.round > 1 || saved.cumulativeScore > 0)) {
-    const savedCountry = COUNTRIES.find((c) => c.code === saved.countryId) || COUNTRIES[0];
-    const savedAthlete = ATHLETES.find((a) => a.id === saved.athleteId) || ATHLETES[0];
+    const savedCountry = COUNTRIES.find((c) => c.code === saved.countryId) || GameState.selectedCountry;
+    const athleteName = GameState.selectedAthlete.name;
     const lifeTag = saved.doOverUsed ? '💔 DO-OVER USED' : '❤️ 1 DO-OVER';
-    details.innerHTML = `💾 SAVED RUN: <strong>${savedAthlete.name} (${savedCountry.code})</strong> • ROUND ${saved.round} • ${saved.cumulativeScore} PTS • ${lifeTag}`;
+    details.innerHTML = `💾 ${athleteName}'S SAVED RUN: <strong>(${savedCountry.code})</strong> • ROUND ${saved.round} • ${saved.cumulativeScore} PTS • ${lifeTag}`;
     resumeBtn.textContent = `CONTINUE ROUND ${saved.round} ▶`;
     banner.classList.remove('hidden');
   } else {
@@ -3526,19 +3602,27 @@ function refreshResumeBannerUI() {
 
 function bindAppEvents() {
   initSetupUI();
-  refreshResumeBannerUI();
+  // Auto-select the most recently played family member if they have an active save
+  const allSaves = loadAllFamilySaves();
+  const recentSlot = Object.values(allSaves)
+    .filter((s) => s && (s.round > 1 || s.cumulativeScore > 0))
+    .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))[0];
+  if (recentSlot) {
+    selectAthleteById(recentSlot.athleteId);
+  } else {
+    refreshResumeBannerUI();
+  }
 
   document.getElementById('btn-fullscreen-toggle').addEventListener('click', toggleFullScreen);
   document.addEventListener('fullscreenchange', updateFullScreenButtonIcon);
   document.addEventListener('webkitfullscreenchange', updateFullScreenButtonIcon);
 
   document.getElementById('btn-resume-saved-run').addEventListener('click', () => {
-    const saved = loadActiveRunState();
+    const saved = getFamilySaveSlot(GameState.selectedAthlete.id);
     if (!saved) return;
     SFX.ensureContext();
     SFX.triangleHit();
     selectCountryByCode(saved.countryId);
-    selectAthleteById(saved.athleteId);
     GameState.round = saved.round;
     GameState.totalTournamentScore = saved.cumulativeScore || 0;
     GameState.sessionDoOverAvailable = !saved.doOverUsed;
