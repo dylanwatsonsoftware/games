@@ -113,6 +113,29 @@
       border-radius: 6px;
     }
 
+    /* Saved Run Resume Banner */
+    .resume-run-card {
+      background: linear-gradient(180deg, #132a1e 0%, #0d1b14 100%);
+      border: 3px solid #22c55e;
+      box-shadow: 0 0 16px rgba(34, 197, 94, 0.25);
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .resume-run-info {
+      font-size: 8.5px;
+      line-height: 1.6;
+      color: #dcfce7;
+    }
+    .resume-run-info strong {
+      color: #4ade80;
+    }
+
     .setup-grid {
       display: grid;
       grid-template-columns: 1.15fr 1fr;
@@ -283,6 +306,14 @@
         padding: 4px 8px;
         font-size: 7px;
         margin-bottom: 6px;
+      }
+      .resume-run-card {
+        padding: 5px 8px;
+        margin-bottom: 5px;
+      }
+      .resume-run-info {
+        font-size: 7.5px;
+        line-height: 1.4;
       }
       .arcade-btn {
         padding: 9px 18px;
@@ -626,6 +657,16 @@
           <div class="subtitle-tag" id="setup-round-badge">ROUND 1 • GOAL: 150 PTS</div>
         </div>
 
+        <!-- Continue Saved Run Banner (shown automatically if localStorage has an active run) -->
+        <div id="resume-run-banner" class="resume-run-card hidden">
+          <div class="resume-run-info" id="resume-run-details">
+            💾 SAVED RUN: <strong>CHARLIE (AUS)</strong> • ROUND 2 • 185 PTS
+          </div>
+          <button id="btn-resume-saved-run" type="button" class="arcade-btn btn-green" style="padding:8px 14px; font-size:9px;">
+            CONTINUE ROUND 2 ▶
+          </button>
+        </div>
+
         <div class="setup-grid">
           <!-- Country Select -->
           <div class="section-box">
@@ -703,10 +744,11 @@
         <!-- Primary Action Row -->
         <div style="display:flex; justify-content:center; gap:14px; flex-wrap:wrap; margin-top:10px;">
           <button id="btn-next-round" class="arcade-btn btn-green">➡️ NEXT ROUND</button>
+          <button id="btn-game-over-new-game" class="arcade-btn btn-green hidden">🔄 NEW GAME</button>
         </div>
 
-        <!-- Low-prominence Secondary Reset Section with Confirmation Warning -->
-        <div style="display:flex; flex-direction:column; align-items:center; margin-top:10px;">
+        <!-- Low-prominence Secondary Reset Section (ONLY shown while an active run can still advance) -->
+        <div id="active-run-reset-wrap" style="display:flex; flex-direction:column; align-items:center; margin-top:10px;">
           <button id="btn-restart-campaign" class="btn-subtle-reset">NEW RUN</button>
           <div id="confirm-reset-bar" class="confirm-reset-bar hidden">
             <span>⚠️ RESET TO ROUND 1?</span>
@@ -928,6 +970,7 @@ const ATHLETES = [
 ];
 
 const LEADERBOARD_STORAGE_KEY = 'charlies_beastmaster_leaderboard_v5';
+const ACTIVE_RUN_STORAGE_KEY = 'charlies_beastmaster_active_run_v1';
 
 function loadSavedLeaderboard() {
   try {
@@ -943,6 +986,38 @@ function loadSavedLeaderboard() {
 function saveLeaderboard(entries) {
   try {
     localStorage.setItem(LEADERBOARD_STORAGE_KEY, JSON.stringify(entries.slice(0, 10)));
+  } catch (e) {}
+}
+
+function saveActiveRunState() {
+  try {
+    const payload = {
+      round: GameState.round,
+      cumulativeScore: GameState.totalTournamentScore,
+      doOverUsed: !GameState.sessionDoOverAvailable,
+      countryId: GameState.selectedCountry.code,
+      athleteId: GameState.selectedAthlete.id,
+      timestamp: Date.now()
+    };
+    localStorage.setItem(ACTIVE_RUN_STORAGE_KEY, JSON.stringify(payload));
+  } catch (e) {}
+}
+
+function loadActiveRunState() {
+  try {
+    const raw = localStorage.getItem(ACTIVE_RUN_STORAGE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data || typeof data.round !== 'number' || data.round < 1) return null;
+    return data;
+  } catch (e) {
+    return null;
+  }
+}
+
+function clearActiveRunState() {
+  try {
+    localStorage.removeItem(ACTIVE_RUN_STORAGE_KEY);
   } catch (e) {}
 }
 
@@ -2775,7 +2850,12 @@ class BeastmasterScene extends Phaser.Scene {
     const thruster1Pts = this.thruster1Points;
     const thruster2Pts = this.thruster2Points;
     const timeBonus = completed ? Math.max(0, Math.round(70 - this.elapsedTime * 1.15)) : 0;
-    const total = trianglePts + thruster1Pts + thruster2Pts + timeBonus;
+    const rawTotal = trianglePts + thruster1Pts + thruster2Pts + timeBonus;
+
+    // Guaranteed Level Progression: Reaching the FINISH buzzer always grants at least goalPoints
+    const goalPts = getRoundGoal(GameState.round);
+    const finishClearBonus = completed && rawTotal < goalPts ? (goalPts - rawTotal) : 0;
+    const total = rawTotal + finishClearBonus;
 
     return {
       completed,
@@ -2786,6 +2866,7 @@ class BeastmasterScene extends Phaser.Scene {
       thruster1Pts,
       thruster2Pts,
       timeBonus,
+      finishClearBonus,
       total
     };
   }
@@ -3198,10 +3279,14 @@ function refreshAthletePortraits() {
 function buildScoreTableHTML(res) {
   const timeText = res.completed ? `⏱️ ${res.time.toFixed(1)}s` : `💦 SPLASH (${res.time.toFixed(1)}s)`;
   const thrusterTotal = res.thruster1Pts + res.thruster2Pts;
+  const clearRow = res.finishClearBonus > 0
+    ? `<tr><td>🏁 FINISH CLEAR BONUS</td><td>+${res.finishClearBonus}</td></tr>`
+    : '';
   return `
     <tr><td>🔺 TRIANGLES (${res.trianglesCount} × 5)</td><td>+${res.trianglePts}</td></tr>
     <tr><td>⚡ MEGA THRUSTERS</td><td>+${thrusterTotal}</td></tr>
     <tr><td>${timeText} BONUS</td><td>+${res.timeBonus}</td></tr>
+    ${clearRow}
   `;
 }
 
@@ -3331,9 +3416,27 @@ function showFinalRoundSummary(result, usedDoOver) {
   document.getElementById('confirm-reset-bar').classList.add('hidden');
   const modal = document.getElementById('screen-round-end');
   const targetScore = getRoundGoal(GameState.round);
+  // Reaching the finish buzzer guarantees progression to the next round
   const passed = result.completed && result.total >= targetScore;
 
   GameState.totalTournamentScore += result.total;
+
+  // Persist progress immediately when advancing or failing so tab closes never lose progress
+  if (passed) {
+    try {
+      const nextPayload = {
+        round: GameState.round + 1,
+        cumulativeScore: GameState.totalTournamentScore,
+        doOverUsed: !GameState.sessionDoOverAvailable,
+        countryId: GameState.selectedCountry.code,
+        athleteId: GameState.selectedAthlete.id,
+        timestamp: Date.now()
+      };
+      localStorage.setItem(ACTIVE_RUN_STORAGE_KEY, JSON.stringify(nextPayload));
+    } catch (e) {}
+  } else {
+    clearActiveRunState();
+  }
 
   GameState.leaderboard.push({
     athlete: GameState.selectedAthlete.name,
@@ -3370,27 +3473,89 @@ function showFinalRoundSummary(result, usedDoOver) {
   );
 
   const nextBtn = document.getElementById('btn-next-round');
+  const gameOverNewBtn = document.getElementById('btn-game-over-new-game');
+  const activeResetWrap = document.getElementById('active-run-reset-wrap');
+
   if (passed) {
     nextBtn.textContent = `➡️ ROUND ${GameState.round + 1} (GOAL ${getRoundGoal(GameState.round + 1)})`;
     nextBtn.classList.remove('hidden');
+    gameOverNewBtn.classList.add('hidden');
+    activeResetWrap.classList.remove('hidden');
   } else {
     nextBtn.classList.add('hidden');
+    gameOverNewBtn.classList.remove('hidden');
+    activeResetWrap.classList.add('hidden');
   }
 
   modal.classList.remove('hidden');
 }
 
+function resetToSetupScreen() {
+  clearAllTouchInputs();
+  clearActiveRunState();
+  GameState.round = 1;
+  GameState.totalTournamentScore = 0;
+  GameState.sessionDoOverAvailable = true;
+  GameState.isDoOverAttempt = false;
+  GameState.run1Data = null;
+  document.getElementById('setup-round-badge').textContent = `ROUND 1 • GOAL: ${getRoundGoal(1)} PTS`;
+  document.getElementById('confirm-reset-bar').classList.add('hidden');
+  document.getElementById('screen-round-end').classList.add('hidden');
+  refreshResumeBannerUI();
+  document.getElementById('screen-setup').classList.remove('hidden');
+}
+
+function refreshResumeBannerUI() {
+  const banner = document.getElementById('resume-run-banner');
+  const details = document.getElementById('resume-run-details');
+  const resumeBtn = document.getElementById('btn-resume-saved-run');
+  if (!banner || !details || !resumeBtn) return;
+
+  const saved = loadActiveRunState();
+  if (saved && (saved.round > 1 || saved.cumulativeScore > 0)) {
+    const savedCountry = COUNTRIES.find((c) => c.code === saved.countryId) || COUNTRIES[0];
+    const savedAthlete = ATHLETES.find((a) => a.id === saved.athleteId) || ATHLETES[0];
+    const lifeTag = saved.doOverUsed ? '💔 DO-OVER USED' : '❤️ 1 DO-OVER';
+    details.innerHTML = `💾 SAVED RUN: <strong>${savedAthlete.name} (${savedCountry.code})</strong> • ROUND ${saved.round} • ${saved.cumulativeScore} PTS • ${lifeTag}`;
+    resumeBtn.textContent = `CONTINUE ROUND ${saved.round} ▶`;
+    banner.classList.remove('hidden');
+  } else {
+    banner.classList.add('hidden');
+  }
+}
+
 function bindAppEvents() {
   initSetupUI();
+  refreshResumeBannerUI();
 
   document.getElementById('btn-fullscreen-toggle').addEventListener('click', toggleFullScreen);
   document.addEventListener('fullscreenchange', updateFullScreenButtonIcon);
   document.addEventListener('webkitfullscreenchange', updateFullScreenButtonIcon);
 
+  document.getElementById('btn-resume-saved-run').addEventListener('click', () => {
+    const saved = loadActiveRunState();
+    if (!saved) return;
+    SFX.ensureContext();
+    SFX.triangleHit();
+    selectCountryByCode(saved.countryId);
+    selectAthleteById(saved.athleteId);
+    GameState.round = saved.round;
+    GameState.totalTournamentScore = saved.cumulativeScore || 0;
+    GameState.sessionDoOverAvailable = !saved.doOverUsed;
+    GameState.isDoOverAttempt = false;
+    GameState.run1Data = null;
+    startActiveRun(false);
+  });
+
   document.getElementById('btn-start-run').addEventListener('click', () => {
     SFX.ensureContext();
     SFX.triangleHit();
+    GameState.round = 1;
+    GameState.totalTournamentScore = 0;
+    GameState.sessionDoOverAvailable = true;
+    GameState.isDoOverAttempt = false;
     GameState.run1Data = null;
+    saveActiveRunState();
     startActiveRun(false);
   });
 
@@ -3421,10 +3586,17 @@ function bindAppEvents() {
   document.getElementById('btn-next-round').addEventListener('click', () => {
     GameState.round++;
     GameState.run1Data = null;
+    saveActiveRunState();
     startActiveRun(false);
   });
 
-  // Two-step confirmation for subtle NEW RUN button
+  // Immediate single-click NEW GAME action when a run has ended (no confirmation needed)
+  document.getElementById('btn-game-over-new-game').addEventListener('click', () => {
+    SFX.triangleHit();
+    resetToSetupScreen();
+  });
+
+  // Two-step confirmation for subtle NEW RUN button while a run is still in progress
   document.getElementById('btn-restart-campaign').addEventListener('click', () => {
     SFX.tactileClick();
     document.getElementById('confirm-reset-bar').classList.remove('hidden');
@@ -3437,16 +3609,7 @@ function bindAppEvents() {
 
   document.getElementById('btn-confirm-reset-yes').addEventListener('click', () => {
     SFX.tactileClick();
-    clearAllTouchInputs();
-    GameState.round = 1;
-    GameState.totalTournamentScore = 0;
-    GameState.sessionDoOverAvailable = true;
-    GameState.isDoOverAttempt = false;
-    GameState.run1Data = null;
-    document.getElementById('setup-round-badge').textContent = `ROUND 1 • GOAL: ${getRoundGoal(1)} PTS`;
-    document.getElementById('confirm-reset-bar').classList.add('hidden');
-    document.getElementById('screen-round-end').classList.add('hidden');
-    document.getElementById('screen-setup').classList.remove('hidden');
+    resetToSetupScreen();
   });
 
   document.getElementById('btn-mute-toggle').addEventListener('click', (e) => {
