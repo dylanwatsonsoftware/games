@@ -681,6 +681,11 @@
         </div>
 
         <div class="setup-grid">
+          <div class="section-box" style="grid-column:1/-1;">
+            <div class="section-title"><span>WHO'S PLAYING?</span></div>
+            <input id="player-name" maxlength="20" autocomplete="nickname" placeholder="Enter your name" aria-label="Player name" style="width:100%;padding:10px;background:#182030;border:2px solid #2e3b52;border-radius:6px;color:#fff;font:10px 'Press Start 2P',monospace;">
+            <div id="recent-player-names" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;"></div>
+          </div>
           <!-- Country Select -->
           <div class="section-box">
             <div class="section-title">
@@ -751,7 +756,7 @@
           <div class="section-title" style="margin-bottom:5px;">
             <span>🏆 TOP SCORES</span>
           </div>
-          <div id="family-leaderboard-list" style="font-size:8px; line-height:1.8; color:#cbd5e1;"></div>
+          <div id="family-leaderboard-list" style="font-size:8px; line-height:1.8; color:#cbd5e1;">Loading scores…</div>
         </div>
 
         <!-- Primary Action Row -->
@@ -983,6 +988,7 @@ const ATHLETES = [
 ];
 
 const LEADERBOARD_STORAGE_KEY = 'charlies_beastmaster_leaderboard_v5';
+const PLAYER_NAMES_STORAGE_KEY = 'charlies_beastmaster_player_names_v1';
 const FAMILY_SAVES_STORAGE_KEY = 'charlies_beastmaster_family_saves_v1';
 
 function loadSavedLeaderboard() {
@@ -1000,6 +1006,65 @@ function saveLeaderboard(entries) {
   try {
     localStorage.setItem(LEADERBOARD_STORAGE_KEY, JSON.stringify(entries.slice(0, 10)));
   } catch (e) {}
+}
+
+function getRecentPlayerNames() {
+  try { return JSON.parse(localStorage.getItem(PLAYER_NAMES_STORAGE_KEY)) || []; }
+  catch (e) { return []; }
+}
+
+function rememberPlayerName(name) {
+  const names = getRecentPlayerNames().filter((entry) => entry.toLowerCase() !== name.toLowerCase());
+  names.unshift(name);
+  localStorage.setItem(PLAYER_NAMES_STORAGE_KEY, JSON.stringify(names.slice(0, 5)));
+}
+
+async function loadOnlineScores() {
+  const response = await fetch('/api/beastmaster-leaderboard?action=get');
+  if (!response.ok) throw new Error('Scoreboard unavailable');
+  const data = await response.json();
+  const raw = data?.dreamlo?.leaderboard?.entry;
+  const entries = raw ? (Array.isArray(raw) ? raw : [raw]) : [];
+  const bestByPlayer = new Map();
+  entries.forEach((entry) => {
+    const [player, athleteId, country, round] = (entry.text || '').split('|');
+    if (!player) return;
+    const row = { player, athleteId: Number(athleteId), country, round, score: Number(entry.score) };
+    const previous = bestByPlayer.get(player.toLowerCase());
+    if (!previous || row.score > previous.score) bestByPlayer.set(player.toLowerCase(), row);
+  });
+  return [...bestByPlayer.values()].sort((a, b) => b.score - a.score).slice(0, 4);
+}
+
+async function submitOnlineScore(score) {
+  const query = new URLSearchParams({
+    action: 'add', player: GameState.playerName, score: String(score),
+    athleteId: String(GameState.selectedAthlete.id), country: GameState.selectedCountry.code,
+    round: String(GameState.round)
+  });
+  const response = await fetch(`/api/beastmaster-leaderboard?${query}`);
+  if (!response.ok) throw new Error('Score submission failed');
+  return loadOnlineScores();
+}
+
+function renderOnlineScores(entries) {
+  const list = document.getElementById('family-leaderboard-list');
+  list.replaceChildren();
+  if (!entries.length) { list.textContent = 'No scores yet — play to claim the top spot!'; return; }
+  entries.forEach((entry, index) => {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;gap:7px;border-bottom:1px solid #1e293b;padding:3px 0;';
+    const rank = document.createElement('span'); rank.textContent = `#${index + 1}`;
+    const portrait = document.createElement('canvas'); portrait.width = 32; portrait.height = 32;
+    portrait.style.cssText = 'width:24px;height:24px;image-rendering:pixelated;background:#0a0e17;';
+    const athlete = ATHLETES.find((item) => item.id === entry.athleteId);
+    const country = COUNTRIES.find((item) => item.code === entry.country) || COUNTRIES[0];
+    if (athlete) drawAthletePortrait(portrait, athlete, country);
+    const player = document.createElement('span'); player.textContent = `${entry.player} • R${entry.round || '?'}`;
+    player.style.flex = '1';
+    const score = document.createElement('strong'); score.textContent = `${entry.score} PTS`; score.style.color = '#facc15';
+    row.append(rank, portrait, player, score); list.appendChild(row);
+  });
 }
 
 function loadAllFamilySaves() {
@@ -1098,6 +1163,7 @@ const GameState = {
   totalTournamentScore: 0,
   selectedCountry: COUNTRIES[0],
   selectedAthlete: ATHLETES[0],
+  playerName: '',
   sessionDoOverAvailable: true, // Strictly 1 Do-Over for the ENTIRE multi-round run
   isDoOverAttempt: false,
   run1Data: null,
@@ -3287,6 +3353,16 @@ function initSetupUI() {
   if (!countryGrid || !athleteGrid) return;
 
   setupInitialized = true;
+  const nameInput = document.getElementById('player-name');
+  const nameButtons = document.getElementById('recent-player-names');
+  nameInput.value = getRecentPlayerNames()[0] || '';
+  getRecentPlayerNames().forEach((name) => {
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'arcade-btn'; button.style.cssText = 'padding:5px 8px;font-size:8px;';
+    button.textContent = name;
+    button.addEventListener('click', () => { nameInput.value = name; });
+    nameButtons.appendChild(button);
+  });
   countryGrid.innerHTML = '';
   athleteGrid.innerHTML = '';
 
@@ -3513,23 +3589,11 @@ function showFinalRoundSummary(result, usedDoOver) {
     clearActiveRunState(GameState.selectedAthlete.id);
   }
 
-  GameState.leaderboard.push({
-    athlete: GameState.selectedAthlete.name,
-    country: GameState.selectedCountry.code,
-    round: GameState.round,
-    score: result.total
-  });
-  GameState.leaderboard.sort((a, b) => b.score - a.score);
-  saveLeaderboard(GameState.leaderboard);
-
-  const topEntries = GameState.leaderboard.slice(0, 4);
   const lbEl = document.getElementById('family-leaderboard-list');
-  lbEl.innerHTML = topEntries.map((entry, idx) =>
-    `<div style="display:flex; justify-content:space-between; border-bottom:1px solid #1e293b; padding:3px 0;">
-      <span>#${idx + 1} ${entry.athlete} (${entry.country}) R${entry.round}</span>
-      <span style="color:#facc15;">${entry.score} PTS</span>
-    </div>`
-  ).join('');
+  lbEl.textContent = 'Submitting score…';
+  submitOnlineScore(result.total)
+    .then(renderOnlineScores)
+    .catch(() => { lbEl.textContent = 'Online scores unavailable. Check your connection and try another run.'; });
 
   document.getElementById('round-end-title').textContent = passed
     ? `ROUND ${GameState.round} CLEARED!`
@@ -3618,6 +3682,10 @@ function bindAppEvents() {
   document.addEventListener('webkitfullscreenchange', updateFullScreenButtonIcon);
 
   document.getElementById('btn-resume-saved-run').addEventListener('click', () => {
+    const playerName = document.getElementById('player-name').value.trim();
+    if (!playerName) { document.getElementById('player-name').focus(); return; }
+    GameState.playerName = playerName.slice(0, 20);
+    rememberPlayerName(GameState.playerName);
     const saved = getFamilySaveSlot(GameState.selectedAthlete.id);
     if (!saved) return;
     SFX.ensureContext();
@@ -3632,6 +3700,16 @@ function bindAppEvents() {
   });
 
   document.getElementById('btn-start-run').addEventListener('click', () => {
+    const playerName = document.getElementById('player-name').value.trim();
+    if (!playerName) {
+      document.getElementById('player-name').focus();
+      document.getElementById('player-name').setCustomValidity('Enter the player name first');
+      document.getElementById('player-name').reportValidity();
+      return;
+    }
+    document.getElementById('player-name').setCustomValidity('');
+    GameState.playerName = playerName.slice(0, 20);
+    rememberPlayerName(GameState.playerName);
     SFX.ensureContext();
     SFX.triangleHit();
     GameState.round = 1;
