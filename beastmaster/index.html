@@ -1074,7 +1074,7 @@ function renderOnlineScores(entries, listId = 'family-leaderboard-list') {
     const athlete = ATHLETES.find((item) => item.id === entry.athleteId);
     const country = COUNTRIES.find((item) => item.code === entry.country) || COUNTRIES[0];
     if (athlete) drawAthletePortrait(portrait, athlete, country);
-    const player = document.createElement('span'); player.textContent = `${entry.player} • R${entry.round || '?'}`;
+    const player = document.createElement('span'); player.textContent = `${entry.player} • Round ${entry.round || '?'}`;
     player.style.flex = '1';
     const score = document.createElement('strong'); score.textContent = `${entry.score} PTS`; score.style.color = '#facc15';
     row.append(rank, portrait, player, score); list.appendChild(row);
