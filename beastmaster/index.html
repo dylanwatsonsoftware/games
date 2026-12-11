@@ -712,8 +712,9 @@
     }
 
     @media (min-width: 401px) and (max-width: 440px) and (orientation: portrait) {
-      #screen-setup .country-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-      #screen-setup .country-btn { gap: 5px; padding: 5px; font-size: 7px; white-space: nowrap; overflow-wrap: normal; }
+      #screen-setup .setup-grid { grid-template-rows: auto minmax(0, 1.2fr) minmax(0, 1fr); }
+      #screen-setup .country-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #screen-setup .country-btn { gap: 7px; padding: 6px; font-size: 8px; white-space: nowrap; overflow-wrap: normal; }
       #screen-setup .flag-canvas { width: 18px; height: 13px; }
       #screen-setup .athlete-btn { font-size: 8px; }
     }
