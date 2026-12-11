@@ -713,6 +713,20 @@
 
         <div style="display:flex; justify-content:center; gap:14px; flex-wrap:wrap;">
           <button id="btn-start-run" class="arcade-btn btn-green">PLAY ▶</button>
+          <button id="btn-open-leaderboard" class="arcade-btn">🏆 HIGH SCORES</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="screen-leaderboard" class="ui-overlay hidden">
+      <div class="pixel-panel" style="max-width:620px;">
+        <div class="title-banner">
+          <h1>🏆 HIGH SCORES</h1>
+          <div class="subtitle-tag">BEST SCORE PER PLAYER</div>
+        </div>
+        <div id="full-leaderboard-list" style="font-size:8px;line-height:1.8;color:#cbd5e1;"></div>
+        <div style="display:flex;justify-content:center;margin-top:10px;">
+          <button id="btn-close-leaderboard" class="arcade-btn btn-green">BACK</button>
         </div>
       </div>
     </div>
@@ -1019,7 +1033,7 @@ function rememberPlayerName(name) {
   localStorage.setItem(PLAYER_NAMES_STORAGE_KEY, JSON.stringify(names.slice(0, 5)));
 }
 
-async function loadOnlineScores() {
+async function loadOnlineScores(limit = 4) {
   const response = await fetch('/api/beastmaster-leaderboard?action=get');
   if (!response.ok) throw new Error('Scoreboard unavailable');
   const data = await response.json();
@@ -1033,7 +1047,7 @@ async function loadOnlineScores() {
     const previous = bestByPlayer.get(player.toLowerCase());
     if (!previous || row.score > previous.score) bestByPlayer.set(player.toLowerCase(), row);
   });
-  return [...bestByPlayer.values()].sort((a, b) => b.score - a.score).slice(0, 4);
+  return [...bestByPlayer.values()].sort((a, b) => b.score - a.score).slice(0, limit);
 }
 
 async function submitOnlineScore(score) {
@@ -1047,8 +1061,8 @@ async function submitOnlineScore(score) {
   return loadOnlineScores();
 }
 
-function renderOnlineScores(entries) {
-  const list = document.getElementById('family-leaderboard-list');
+function renderOnlineScores(entries, listId = 'family-leaderboard-list') {
+  const list = document.getElementById(listId);
   list.replaceChildren();
   if (!entries.length) { list.textContent = 'No scores yet — play to claim the top spot!'; return; }
   entries.forEach((entry, index) => {
@@ -3697,6 +3711,18 @@ function bindAppEvents() {
     GameState.isDoOverAttempt = false;
     GameState.run1Data = null;
     startActiveRun(false);
+  });
+
+  document.getElementById('btn-open-leaderboard').addEventListener('click', async () => {
+    const screen = document.getElementById('screen-leaderboard');
+    const list = document.getElementById('full-leaderboard-list');
+    screen.classList.remove('hidden');
+    list.textContent = 'Loading scores…';
+    try { renderOnlineScores(await loadOnlineScores(20), 'full-leaderboard-list'); }
+    catch (error) { list.textContent = 'Online scores unavailable. Check your connection and try again.'; }
+  });
+  document.getElementById('btn-close-leaderboard').addEventListener('click', () => {
+    document.getElementById('screen-leaderboard').classList.add('hidden');
   });
 
   document.getElementById('btn-start-run').addEventListener('click', () => {
