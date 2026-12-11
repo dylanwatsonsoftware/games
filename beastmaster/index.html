@@ -642,7 +642,7 @@
     }
 
     @media (max-width: 640px) and (orientation: portrait) {
-      #screen-setup { padding: max(8px, env(safe-area-inset-top, 0px)) 8px max(8px, env(safe-area-inset-bottom, 0px)); }
+      #screen-setup { padding: max(58px, calc(env(safe-area-inset-top, 0px) + 48px)) 8px max(8px, env(safe-area-inset-bottom, 0px)); }
       #screen-setup .pixel-panel { height: 100%; max-height: none; padding: 12px 10px; border-width: 3px; gap: 8px; justify-content: flex-start; }
       #screen-setup .title-banner { margin-bottom: 0; }
       #screen-setup .title-banner h1 { font-size: clamp(13px, 4vw, 20px); line-height: 1.35; margin-bottom: 7px; text-align: center; }
@@ -655,10 +655,10 @@
       #player-name { padding: 10px !important; font-size: 9px !important; }
       #recent-player-names { gap: 4px !important; margin-top: 5px !important; }
       #recent-player-names .arcade-btn { padding: 4px 6px !important; font-size: 6px !important; }
-      #screen-setup .country-grid { flex: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 6px; }
+      #screen-setup .country-grid { flex: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: clamp(56px, 8dvh, 82px); align-content: center; gap: 6px; }
       #screen-setup .country-btn { min-width: 0; gap: 6px; padding: 6px; font-size: 7px; overflow-wrap: anywhere; }
       #screen-setup .flag-canvas { width: 20px; height: 14px; }
-      #screen-setup .athlete-grid { flex: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 6px; }
+      #screen-setup .athlete-grid { flex: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: clamp(70px, 11dvh, 104px); align-content: center; gap: 6px; }
       #screen-setup .athlete-btn { min-width: 0; padding: 5px 2px; gap: 5px; font-size: 7px; overflow-wrap: anywhere; }
       #screen-setup .portrait-canvas { width: clamp(32px, 8vw, 48px); height: clamp(32px, 8vw, 48px); }
       #screen-setup .save-round-badge { top: 2px; right: 2px; font-size: 5px; padding: 1px 2px; }
@@ -666,6 +666,10 @@
       #screen-setup .quick-legend > div { flex: 1 1 28%; }
       #screen-setup .arcade-btn { padding: 10px 14px; font-size: 9px; border-width: 2px; }
       #screen-setup > .pixel-panel > div:last-child { gap: 10px !important; }
+    }
+
+    @media (max-width: 420px) and (orientation: portrait) {
+      #screen-setup .athlete-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: clamp(66px, 10dvh, 86px); }
     }
 
     @media (max-height: 480px) and (orientation: landscape) {
