@@ -992,6 +992,12 @@ const BeastmasterBiomes = (() => {
     return ['JUMP / CLIME CHALLENGE', 'SPRINT ROUND', 'OBSTACLE FINALE'][Math.floor(round / 4 - 4) % 3];
   }
   function initialize(scene) {
+    // Phaser reuses the scene instance between rounds. HUD objects from the
+    // previous run have been destroyed when its display list shut down.
+    scene.chargeText = null;
+    scene.airText = null;
+    scene.airBar = null;
+    scene.airDirection = null;
     scene.vines = [];
     scene.vents = [];
     scene.airStations = [];
@@ -2714,6 +2720,7 @@ class BeastmasterScene extends Phaser.Scene {
     const zoom = Math.max(w / 1080, h / 620, 1.05);
     this.cameras.main.setZoom(zoom);
     this.cameras.main.setBounds(0, 0, this.worldWidth, this.worldHeight);
+    this.cameras.main.centerOn(this.player.x, this.player.y);
     this.cameras.main.startFollow(this.player, true, 0.14, 0.14, -135, 35);
     if (this.hudContainer) {
       this.hudContainer.setScale(1 / zoom);
