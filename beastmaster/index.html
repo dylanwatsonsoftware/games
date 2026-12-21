@@ -1796,23 +1796,33 @@ function clearActiveRunState(athleteId = GameState.selectedAthlete.id) {
   } catch (e) {}
 }
 
-let levelProgress = {};
+let sharedHighestRound = 1;
 try {
   const saved = JSON.parse(localStorage.getItem(LEVEL_PROGRESS_STORAGE_KEY) || '{}');
-  if (saved && typeof saved === 'object') levelProgress = saved;
+  // Earlier versions stored one value per character. Keep the highest unlock.
+  if (saved && typeof saved === 'object') {
+    Object.values(saved).forEach(round => {
+      if (Number.isSafeInteger(round) && round > sharedHighestRound) sharedHighestRound = round;
+    });
+  }
 } catch (e) {}
 
-function highestReached(athleteId) {
-  const stored = Number(levelProgress[String(athleteId)]);
-  const slot = getFamilySaveSlot(athleteId);
-  return Math.max(1, Number.isSafeInteger(stored) ? stored : 1, slot ? Math.floor(slot.round) : 1);
+function highestReached() {
+  Object.values(loadAllFamilySaves()).forEach(slot => {
+    if (slot && Number.isSafeInteger(slot.round) && slot.round > sharedHighestRound) {
+      sharedHighestRound = slot.round;
+    }
+  });
+  return sharedHighestRound;
 }
 
-function recordReachedRound(athleteId, round) {
-  const highest = Math.max(highestReached(athleteId), round);
-  levelProgress[String(athleteId)] = highest;
-  try { localStorage.setItem(LEVEL_PROGRESS_STORAGE_KEY, JSON.stringify(levelProgress)); } catch (e) {}
+function recordReachedRound(round) {
+  sharedHighestRound = Math.max(highestReached(), round);
+  try {
+    localStorage.setItem(LEVEL_PROGRESS_STORAGE_KEY, JSON.stringify({ highest: sharedHighestRound }));
+  } catch (e) {}
 }
+recordReachedRound(1);
 
 function getRoundGoal(round) {
   return 150 + (round - 1) * 35;
@@ -4045,12 +4055,11 @@ function drawLevelThumbnail(canvas, round) {
 }
 
 function renderLevelSelect() {
-  const athlete = GameState.selectedAthlete;
-  const highest = highestReached(athlete.id);
+  const highest = highestReached();
   const total = Math.max(12, highest + 5);
   const pages = Math.ceil(total / LEVELS_PER_PAGE);
   levelPage = Math.max(0, Math.min(levelPage, pages - 1));
-  document.getElementById('level-progress').textContent = athlete.name + ' • REACHED ROUND ' + highest;
+  document.getElementById('level-progress').textContent = 'SHARED PROGRESS • REACHED ROUND ' + highest;
   document.getElementById('level-page').textContent = (levelPage + 1) + ' / ' + pages;
   document.getElementById('level-prev').disabled = levelPage === 0;
   document.getElementById('level-next').disabled = levelPage >= pages - 1;
@@ -4093,7 +4102,7 @@ function renderLevelSelect() {
 }
 
 function openLevelSelect() {
-  highlightedLevel = levelSelectionActive ? chosenStartRound : highestReached(GameState.selectedAthlete.id);
+  highlightedLevel = levelSelectionActive ? chosenStartRound : highestReached();
   levelPage = Math.floor((highlightedLevel - 1) / LEVELS_PER_PAGE);
   renderLevelSelect();
   document.getElementById('screen-level-select').classList.remove('hidden');
@@ -4190,11 +4199,6 @@ function selectCountryByCode(code) {
 function selectAthleteById(id) {
   const athlete = ATHLETES.find((a) => a.id === id);
   if (!athlete) return;
-  if (GameState.selectedAthlete.id !== id) {
-    chosenStartRound = 1;
-    levelSelectionActive = false;
-    updateSelectedLevelUI();
-  }
   GameState.selectedAthlete = athlete;
   const nameBadge = document.getElementById('selected-athlete-name');
   if (nameBadge) nameBadge.textContent = athlete.name;
@@ -4387,7 +4391,7 @@ function startActiveRun(isDoOver) {
   gamePaused = false;
   document.getElementById('screen-pause').classList.add('hidden');
   GameState.isDoOverAttempt = isDoOver;
-  recordReachedRound(GameState.selectedAthlete.id, GameState.round);
+  recordReachedRound(GameState.round);
   if (isDoOver) {
     GameState.sessionDoOverAvailable = false;
   }
@@ -4475,7 +4479,7 @@ function showFinalRoundSummary(result, usedDoOver) {
 
   // Persist this specific family member's progress immediately when advancing or clear their slot on Game Over
   if (passed) {
-    recordReachedRound(GameState.selectedAthlete.id, GameState.round + 1);
+    recordReachedRound(GameState.round + 1);
     saveActiveRunState(GameState.round + 1);
   } else {
     clearActiveRunState(GameState.selectedAthlete.id);
@@ -4575,7 +4579,7 @@ function bindAppEvents() {
     levelPage++; renderLevelSelect();
   });
   document.getElementById('level-use').addEventListener('click', () => {
-    if (highlightedLevel > highestReached(GameState.selectedAthlete.id)) return;
+    if (highlightedLevel > highestReached()) return;
     chosenStartRound = highlightedLevel;
     levelSelectionActive = true;
     updateSelectedLevelUI();
