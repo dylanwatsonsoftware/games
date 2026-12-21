@@ -138,7 +138,7 @@ triangle, plus points for two Mega Thrusters and time. Air has no cost.
 
 ### Implementation
 
-Course rules live in `../biome-courses.js`. Round 1 keeps its Classic Arena
+Course rules live in the `BeastmasterBiomes` section of `../index.html`. Round 1 keeps its Classic Arena
 course. Rounds 3–12 introduce Jungle, Snow, Lava, Sky and Underwater in pairs.
 Round 13 onward cycles through these biomes. Every fourth later round can
 feature a climbing challenge, sprint or obstacle finale, with Underwater
