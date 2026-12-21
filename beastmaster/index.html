@@ -609,6 +609,17 @@
       border-radius: 6px;
       cursor: pointer;
     }
+    .controller-focus {
+      outline: 3px solid #67e8f9 !important;
+      outline-offset: 2px;
+    }
+    .controller-help {
+      margin: 6px 0;
+      color: #a5f3fc;
+      font: 10px/1.5 monospace;
+      text-align: center;
+    }
+    #screen-pause { z-index: 60; }
     .mini-hud-btn:hover {
       border-color: #38bdf8;
       color: #38bdf8;
@@ -765,6 +776,7 @@
     <!-- Global Top Right Controls (Always visible including Full Screen toggle) -->
     <div id="global-top-bar">
       <button id="btn-manual-doover" class="mini-hud-btn danger hidden" title="1 Do-Over per run">❤️ 1 DO-OVER</button>
+      <button id="btn-pause" class="mini-hud-btn hidden" title="Pause game">PAUSE</button>
       <button id="btn-mute-toggle" class="mini-hud-btn">SFX: ON</button>
       <button id="btn-fullscreen-toggle" class="mini-hud-btn" title="Toggle Full Screen">⛶</button>
     </div>
@@ -777,6 +789,7 @@
         <button class="touch-btn" id="touch-right" aria-label="Move Right">▶</button>
       </div>
       <div class="touch-cluster">
+        <button class="touch-btn hidden" id="touch-down" aria-label="Climb down or swim down">▼</button>
         <button class="touch-btn jump-action" id="touch-jump" aria-label="Jump or Climb">JUMP /<br/>CLIME</button>
       </div>
     </div>
@@ -829,6 +842,8 @@
           <div>⚡ <span class="hl-yellow">2 THRUSTERS = SPEED PTS</span></div>
           <div>❤️ <span class="hl-red">1 DO-OVER TOTAL</span></div>
         </div>
+        <div class="controller-help" id="controller-status" role="status">Controller support available in compatible browsers.</div>
+        <div class="controller-help">Controller · Left stick or D-pad to move · A to jump · Up and Down to climb or swim · Start to pause</div>
 
         <div style="display:flex; justify-content:center; gap:14px; flex-wrap:wrap;">
           <button id="btn-start-run" class="arcade-btn btn-green">PLAY ▶</button>
@@ -909,8 +924,17 @@
         </div>
       </div>
     </div>
+    <div id="screen-pause" class="ui-overlay hidden">
+      <div class="pixel-panel">
+        <div class="title-banner"><h1>PAUSED</h1></div>
+        <p class="controller-help">Press Start or Resume to continue.</p>
+        <button id="btn-resume" class="arcade-btn btn-green">RESUME ▶</button>
+      </div>
+    </div>
   </div>
 
+<script src="biome-courses.js"></script>
+<script src="gamepad-controls.js"></script>
 <script>
 /**
  * ============================================================================
@@ -1940,25 +1964,30 @@ function generatePixelTextures(scene, athlete, country) {
 const TouchInput = {
   left: false,
   right: false,
+  down: false,
   jumpHeld: false,
   jumpJustPressed: false
 };
+let gamePaused = false;
 
 const activePointers = {
   left: new Set(),
   right: new Set(),
+  down: new Set(),
   jump: new Set()
 };
 
 function clearAllTouchInputs() {
   activePointers.left.clear();
   activePointers.right.clear();
+  activePointers.down.clear();
   activePointers.jump.clear();
   TouchInput.left = false;
   TouchInput.right = false;
+  TouchInput.down = false;
   TouchInput.jumpHeld = false;
   TouchInput.jumpJustPressed = false;
-  ['touch-left', 'touch-right', 'touch-jump'].forEach((id) => {
+  ['touch-left', 'touch-right', 'touch-down', 'touch-jump'].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.classList.remove('pressed');
   });
@@ -1994,6 +2023,10 @@ class BeastmasterScene extends Phaser.Scene {
     this.worldWidth = 6400;
     this.worldHeight = 720;
     this.waterSurfaceY = 615;
+    this.biome = BeastmasterBiomes.forRound(round);
+    if (this.biome !== 'industrial') diff.courseTitle = BeastmasterBiomes.names[this.biome];
+    diff.courseTitle = BeastmasterBiomes.specialTitle(round, this.biome) || diff.courseTitle;
+    BeastmasterBiomes.initialize(this);
 
     this.physics.world.setBounds(0, 0, this.worldWidth, this.worldHeight + 120);
     this.physics.world.gravity.y = 1140;
@@ -2033,6 +2066,7 @@ class BeastmasterScene extends Phaser.Scene {
     this.movingFerries = [];
 
     const finishX = this.buildCourse(diff, round);
+    BeastmasterBiomes.decorate(this);
     this.worldWidth = Math.max(4800, finishX + 450);
     this.physics.world.setBounds(0, 0, this.worldWidth, this.worldHeight + 120);
 
@@ -2102,11 +2136,15 @@ class BeastmasterScene extends Phaser.Scene {
 
     // 6. Fixed Screen-Space Kid-Friendly HUD
     this.createArcadeHUD(diff);
+    BeastmasterBiomes.createHUD(this);
 
     this.applyResponsiveViewport();
     this.scale.on('resize', this.applyResponsiveViewport, this);
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.applyResponsiveViewport, this);
+      document.getElementById('btn-pause').classList.add('hidden');
+      document.getElementById('touch-down').classList.add('hidden');
+      document.getElementById('touch-jump').innerHTML = 'JUMP /<br>CLIME';
     });
 
     // 7. Keyboard Input Setup
@@ -2129,7 +2167,17 @@ class BeastmasterScene extends Phaser.Scene {
       bannerText,
       GameState.isDoOverAttempt ? '#f59e0b' : (round === 1 ? '#4ade80' : '#38bdf8')
     );
+    if (this.biome === 'jungle' || this.biome === 'underwater') {
+      this.time.delayedCall(2200, () => {
+        if (!this.runFinished && !this.runFailed) {
+          this.showFloatingBanner(this.biome === 'jungle'
+            ? 'GRAB: JUMP / CLIME • RELEASE: JUMP'
+            : 'SWIM TO AIR STATIONS • UP / DOWN TO STEER', '#a5f3fc');
+        }
+      });
+    }
     this.runStarted = true;
+    document.getElementById('btn-pause').classList.remove('hidden');
   }
 
   applyResponsiveViewport() {
@@ -2205,6 +2253,10 @@ class BeastmasterScene extends Phaser.Scene {
   // BACKGROUND STADIUM & JUMBOTRON ("DON'T GO IN THE WATER!")
   // --------------------------------------------------------------------------
   createStadiumBackdrop() {
+    if (this.biome !== 'industrial') {
+      BeastmasterBiomes.backdrop(this);
+      return;
+    }
     const sky = this.add.graphics();
     sky.fillGradientStyle(0x0b0f1d, 0x0b0f1d, 0x182238, 0x182238, 1);
     sky.fillRect(0, 0, this.worldWidth, this.worldHeight);
@@ -2642,6 +2694,12 @@ class BeastmasterScene extends Phaser.Scene {
     // ========================================================================
     // ROUNDS 2+: DETERMINISTIC SEEDED COURSE GENERATOR
     // ========================================================================
+    if (this.biome !== 'industrial') {
+      return BeastmasterBiomes.build(this, round, {
+        addTriangle, addMegaThruster, addCourseSign, addMovingFerry, buildFinishSection,
+        addClimbRope, createTreadmill
+      });
+    }
     const rng = createRoundRNG(round);
     const gap = diff.gapExtra;
     const rise = diff.stepRise;
@@ -2889,15 +2947,16 @@ class BeastmasterScene extends Phaser.Scene {
     const camRight = camLeft + viewW + 96;
     const baseY = this.waterSurfaceY;
 
-    g.fillStyle(0x0284c7, 0.88);
+    const lava = this.biome === 'lava';
+    g.fillStyle(lava ? 0xc2410c : 0x0284c7, 0.88);
     g.fillRect(camLeft, baseY + 6, camRight - camLeft, 180);
 
     for (let x = Math.floor(camLeft / 16) * 16; x < camRight; x += 16) {
       const wave = Math.sin(x * 0.045 + time * 0.0055) * this.waterWaveAmp;
       const wy = Math.round(baseY + wave);
-      g.fillStyle(0x38bdf8, 0.95);
+      g.fillStyle(lava ? 0xf97316 : 0x38bdf8, 0.95);
       g.fillRect(x, wy, 16, 12);
-      g.fillStyle(0xffffff, 0.95);
+      g.fillStyle(lava ? 0xfacc15 : 0xffffff, 0.95);
       g.fillRect(x + 2, wy, 10, 4);
     }
   }
@@ -3023,6 +3082,10 @@ class BeastmasterScene extends Phaser.Scene {
     tri.collected = true;
     tri.setTexture('tri_on');
     this.trianglesCollected++;
+    if (tri.jumpCharge) {
+      this.jumpCharge = true;
+      this.spawnPopupText(tri.x, tri.y - 38, 'EXTRA JUMP!', '#67e8f9');
+    }
     SFX.triangleHit();
     this.spawnPopupText(tri.x, tri.y - 16, '+5', '#facc15');
     this.tweens.add({
@@ -3165,7 +3228,8 @@ class BeastmasterScene extends Phaser.Scene {
     clearAllTouchInputs();
     SFX.splash();
     this.cameras.main.shake(240, 0.012);
-    this.spawnPopupText(this.player.x, this.waterSurfaceY - 24, 'SPLASH!', '#38bdf8');
+    const message = this.biome === 'underwater' ? 'OUT OF AIR!' : this.biome === 'lava' ? 'FLOOR IS LAVA!' : 'SPLASH!';
+    this.spawnPopupText(this.player.x, this.player.y - 30, message, '#38bdf8');
 
     const result = this.calculateScoreBreakdown(false);
     this.time.delayedCall(800, () => {
@@ -3178,7 +3242,7 @@ class BeastmasterScene extends Phaser.Scene {
   // --------------------------------------------------------------------------
   update(time, delta) {
     const dt = delta / 1000;
-    this.updateWaterHazard(time);
+    if (this.biome !== 'underwater') this.updateWaterHazard(time);
 
     // Update Sinking Toobs
     this.sinkingTubes.forEach((tube) => {
@@ -3224,6 +3288,7 @@ class BeastmasterScene extends Phaser.Scene {
     }
 
     this.elapsedTime += dt;
+    BeastmasterBiomes.update(this, dt);
     if (this.boostTimer > 0) this.boostTimer -= dt;
     if (this.laserZapCooldown > 0) this.laserZapCooldown -= dt;
 
@@ -3299,16 +3364,26 @@ class BeastmasterScene extends Phaser.Scene {
     });
 
     // Input aggregation (Keyboard + Mobile Touch)
-    const left = this.cursors.left.isDown || this.keys.A.isDown || TouchInput.left;
-    const right = this.cursors.right.isDown || this.keys.D.isDown || TouchInput.right;
-    const up = this.cursors.up.isDown || this.keys.W.isDown || TouchInput.jumpHeld;
-    const down = this.cursors.down.isDown || this.keys.S.isDown;
+    const pad = GamepadControls.state;
+    const left = this.cursors.left.isDown || this.keys.A.isDown || TouchInput.left || pad.left;
+    const right = this.cursors.right.isDown || this.keys.D.isDown || TouchInput.right || pad.right;
+    const up = this.cursors.up.isDown || this.keys.W.isDown || TouchInput.jumpHeld ||
+      pad.up || (this.biome === 'underwater' && pad.jumpHeld);
+    const down = this.cursors.down.isDown || this.keys.S.isDown || TouchInput.down || pad.down;
+    const padJump = GamepadControls.consumeJump();
     const jumpJustPressed =
       Phaser.Input.Keyboard.JustDown(this.cursors.space) ||
       Phaser.Input.Keyboard.JustDown(this.cursors.up) ||
       Phaser.Input.Keyboard.JustDown(this.keys.W) ||
-      TouchInput.jumpJustPressed;
+      TouchInput.jumpJustPressed || padJump;
     TouchInput.jumpJustPressed = false;
+
+    if (BeastmasterBiomes.move(this, { left, right, up, down, jumpJustPressed }, dt)) {
+      this.jumpBufferTimer = 0;
+      this.coyoteTimer = 0;
+      this.updateHUD();
+      return;
+    }
 
     const onClimbZone = this.physics.overlap(this.player, this.climbZones);
 
@@ -3334,6 +3409,12 @@ class BeastmasterScene extends Phaser.Scene {
       vx += baseRunSpeed;
       this.player.setFlipX(false);
     }
+    if (this.biome === 'snow' && this.player.x > 600 && this.player.body.blocked.down) {
+      vx = Phaser.Math.Linear(this.player.body.velocity.x, vx, Math.min(1, dt * 4));
+    }
+    if (this.vineLaunchTimer > 0 && !this.player.body.blocked.down) {
+      vx = Phaser.Math.Linear(this.player.body.velocity.x, vx, Math.min(1, dt * 2));
+    }
     this.player.setVelocityX(vx);
     if (this.activeFerryDeltaX !== 0) {
       this.player.x += this.activeFerryDeltaX;
@@ -3354,6 +3435,11 @@ class BeastmasterScene extends Phaser.Scene {
         this.jumpBufferTimer = 0;
         this.coyoteTimer = 0;
         SFX.jump();
+      } else if (jumpJustPressed && this.jumpCharge && !this.player.body.blocked.down) {
+        this.player.setVelocityY(-530);
+        this.jumpCharge = false;
+        this.jumpBufferTimer = 0;
+        SFX.jump();
       }
 
       if (!this.player.body.touching.down) {
@@ -3367,7 +3453,7 @@ class BeastmasterScene extends Phaser.Scene {
     }
 
     // Check Water Hazard Contact ("DON'T GO IN THE WATER!")
-    if (this.player.y + 18 >= this.waterSurfaceY + 8) {
+    if (this.biome !== 'underwater' && this.player.y + 18 >= this.waterSurfaceY + 8) {
       this.triggerWaterWipeout();
     }
 
@@ -3380,6 +3466,21 @@ class BeastmasterScene extends Phaser.Scene {
 // ----------------------------------------------------------------------------
 let phaserGame = null;
 let setupInitialized = false;
+
+function isRunPlaying() {
+  const scene = phaserGame && phaserGame.scene.getScene('BeastmasterScene');
+  return !!(scene && scene.runStarted && !scene.runFinished && !scene.runFailed);
+}
+
+function setGamePaused(paused) {
+  if (!isRunPlaying() || gamePaused === paused) return;
+  gamePaused = paused;
+  clearAllTouchInputs();
+  GamepadControls.clear();
+  document.getElementById('screen-pause').classList.toggle('hidden', !paused);
+  if (paused) phaserGame.scene.pause('BeastmasterScene');
+  else phaserGame.scene.resume('BeastmasterScene');
+}
 
 function showFsToast(msg) {
   const el = document.getElementById('fs-toast');
@@ -3631,6 +3732,9 @@ function updateTopDoOverButton() {
 
 function startActiveRun(isDoOver) {
   clearAllTouchInputs();
+  GamepadControls.clear();
+  gamePaused = false;
+  document.getElementById('screen-pause').classList.add('hidden');
   GameState.isDoOverAttempt = isDoOver;
   if (isDoOver) {
     GameState.sessionDoOverAvailable = false;
@@ -3670,6 +3774,8 @@ function startActiveRun(isDoOver) {
 
 window.onRunEnded = function (result) {
   clearAllTouchInputs();
+  GamepadControls.clear();
+  document.getElementById('btn-pause').classList.add('hidden');
   document.getElementById('btn-manual-doover').classList.add('hidden');
 
   if (!GameState.isDoOverAttempt && GameState.sessionDoOverAvailable) {
@@ -3799,6 +3905,25 @@ function refreshResumeBannerUI() {
 
 function bindAppEvents() {
   initSetupUI();
+  document.getElementById('btn-pause').addEventListener('click', () => setGamePaused(true));
+  document.getElementById('btn-resume').addEventListener('click', () => setGamePaused(false));
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !event.repeat && isRunPlaying()) setGamePaused(!gamePaused);
+  });
+  GamepadControls.start({
+    isPlaying: isRunPlaying,
+    start: () => {
+      if (isRunPlaying()) setGamePaused(!gamePaused);
+      else if (!document.getElementById('screen-setup').classList.contains('hidden') &&
+        document.getElementById('screen-leaderboard').classList.contains('hidden')) {
+        document.getElementById('btn-start-run').click();
+      }
+    },
+    back: (menuId) => {
+      if (menuId === 'screen-pause') setGamePaused(false);
+      if (menuId === 'screen-leaderboard') document.getElementById('btn-close-leaderboard').click();
+    }
+  });
   // Auto-select the most recently played family member if they have an active save
   const allSaves = loadAllFamilySaves();
   const recentSlot = Object.values(allSaves)
@@ -3934,6 +4059,7 @@ function bindAppEvents() {
       el.classList.toggle('pressed', isPressed);
       if (actionType === 'left') TouchInput.left = isPressed;
       if (actionType === 'right') TouchInput.right = isPressed;
+      if (actionType === 'down') TouchInput.down = isPressed;
       if (actionType === 'jump') TouchInput.jumpHeld = isPressed;
     };
 
@@ -3973,6 +4099,7 @@ function bindAppEvents() {
 
   bindTactileControl('touch-left', 'left');
   bindTactileControl('touch-right', 'right');
+  bindTactileControl('touch-down', 'down');
   bindTactileControl('touch-jump', 'jump');
 
   window.addEventListener('blur', clearAllTouchInputs);

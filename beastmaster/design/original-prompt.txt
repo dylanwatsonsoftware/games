@@ -1,0 +1,30 @@
+Charlie's Beastmaster Game
+I want the beastmaster game to be fun. A bit challenging but possible impossible on the outside so it's a 2d beastmaster course and we want it to be possible but challenging.
+There are triangle point things at places throughout the course and you get points for touching the triangles.
+
+You are timed but your points at the end are based on:
+How triangle buttons you touch (5 points per button)
+2 Mega thrusters which you get points based on how long it takes you to touch them
+Your time
+
+Teams are based on countries
+
+You have an "extra life" or do-over but your second time counts no matter what.
+
+The more rounds you do, the harder it gets
+
+I have attached 1 example of what the aesthetic *could* look like. 
+
+Should be built probably with phaser or something
+
+
+Looks great. Can we get other family members into it instead? 
+I'll had small details next to it to help with avatar generation
+
+
+Charlie (7yr old boy)
+Samira (5yr old girl)
+Freddie (3yr old boy)
+Dylan (Dad)
+Theresa (Mum)
+Frankie (Black and brown long hair Dachshund)

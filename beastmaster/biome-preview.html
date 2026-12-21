@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Beastmaster • Course concepts</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b101c;color:#e2e8f0;font:16px/1.55 system-ui,sans-serif}main{max-width:1120px;margin:auto;padding:32px 20px 64px}h1,h2,h3,.eyebrow{font-family:ui-monospace,monospace}h1{font-size:clamp(28px,5vw,52px);line-height:1.1;margin:10px 0}h2{margin:38px 0 12px;font-size:25px}h3{margin:0 0 6px;font-size:19px}.eyebrow{color:#67e8f9;letter-spacing:.14em;font-size:12px;font-weight:bold}p{margin:6px 0;color:#b9c6d8}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}.card,.panel{background:#141d2e;border:1px solid #304057;border-radius:12px;overflow:hidden}.copy,.panel{padding:16px}.tag{font:11px ui-monospace,monospace;color:#a5f3fc;margin-bottom:8px;letter-spacing:.08em}canvas{width:100%;display:block;image-rendering:pixelated;aspect-ratio:480/220;background:#182336}.panel canvas{border-radius:6px;margin:12px 0}input{width:100%;accent-color:#22d3ee}label{font-weight:600}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.stat{background:#0b1322;padding:10px;border-radius:6px}.stat strong{display:block;color:#67e8f9;font: bold 19px ui-monospace,monospace}.stat small{color:#b9c6d8}table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:left;padding:10px 8px;border-bottom:1px solid #304057;vertical-align:top}th{color:#67e8f9}.scroll{overflow-x:auto}aside{color:#94a3b8;font-size:13px;margin-top:12px}
+</style>
+</head>
+<body><main>
+<div class="eyebrow">BEASTMASTER / DESIGN PREVIEW</div>
+<h1>Course concepts</h1>
+<p>Pixel-art sketches of proposed environments and challenge formats. All scenes are illustrative.</p>
+<h2>01 / Biomes</h2>
+<div class="grid" id="biomes"></div>
+<h2>02 / Jungle vines</h2>
+<div class="panel">
+<p>Climb or descend a vine, swing, then release and grab the next one. The grip height changes how far the player travels.</p>
+<svg id="vineScene" viewBox="0 0 480 220" role="img" aria-label="Vines of different lengths with a player swinging toward the next vine" style="width:100%;display:block;margin:12px 0">
+<rect width="480" height="220" rx="8" fill="#21483f"/>
+<path d="M0 117 L45 56 90 103 145 39 205 103 267 52 335 99 404 40 480 102 V180 H0Z" fill="#315d49"/>
+<path d="M0 15 H480 M0 21 H480" stroke="#66884d" stroke-width="6"/>
+<g id="otherVines" fill="none" stroke="#88ac55" stroke-width="5"><path d="M42 20 Q52 95 39 154 M82 20 Q76 77 85 104 M300 20 Q310 94 294 151 M358 20 Q348 82 365 116 M424 20 Q440 96 424 168"/></g>
+<path d="M0 199 H480" stroke="#43b4b1" stroke-width="9"/>
+<path d="M0 184 H57 V198 H0Z M384 181 H480 V198 H384Z" fill="#66734c"/>
+<path d="M0 184 H57 M384 181 H480" stroke="#9fbe64" stroke-width="5"/>
+<path id="swingArc" fill="none" stroke="#d8f999" stroke-width="2" stroke-dasharray="4 4"/>
+<line id="activeVine" x1="160" y1="20" x2="160" y2="168" stroke="#a4ce65" stroke-width="6"/>
+<g id="vinePlayer"><circle cy="-12" r="7" fill="#f6c490"/><path d="M0 -5 L0 9 M0 0 L-8 -7 M0 0 L8 -9 M0 9 L-7 19 M0 9 L7 19" stroke="#ffcf55" stroke-width="5" stroke-linecap="round"/></g>
+<text x="278" y="175" fill="#d8f999" font-size="11" font-family="monospace">Next vine</text>
+</svg>
+<label for="grip">Grip position <span id="gripLabel">Lower</span></label>
+<input id="grip" type="range" min="35" max="140" value="130">
+<p id="gripText"></p>
+<aside>Illustrative swing. Grip height and release speed would need tuning in the game. <a href="design/jungle-vines-original.jpg">View the original vine drawing</a>.</aside>
+</div>
+<h2>03 / Underwater</h2>
+<div class="panel">
+<svg viewBox="0 0 480 190" role="img" aria-label="Underwater swimming route with air stations and triangle pickups" style="width:100%;display:block">
+<rect width="480" height="190" rx="8" fill="#123d62"/>
+<path d="M0 5 Q30 15 60 5 T120 5 T180 5 T240 5 T300 5 T360 5 T420 5 T480 5" fill="none" stroke="#78def4" stroke-width="5"/>
+<path d="M0 163 L40 150 83 169 133 157 185 170 243 149 301 166 360 151 416 166 480 145 V190 H0Z" fill="#28566b"/>
+<g fill="#6ee7df" opacity=".55"><circle cx="75" cy="64" r="3"/><circle cx="80" cy="51" r="4"/><circle cx="220" cy="80" r="3"/><circle cx="228" cy="64" r="4"/><circle cx="400" cy="52" r="4"/></g>
+<path d="M40 119 Q100 85 154 116 T280 113 T430 110" fill="none" stroke="#9edcf1" stroke-dasharray="5 5" stroke-width="2"/>
+<g fill="#facc15"><path d="M103 83 l-6 12 h12Z M225 102 l-6 12 h12Z M355 78 l-6 12 h12Z"/></g>
+<g fill="#60a5fa" stroke="#b9ecff" stroke-width="2"><rect x="145" y="106" width="22" height="37" rx="5"/><rect x="287" y="104" width="22" height="37" rx="5"/><rect x="418" y="102" width="22" height="37" rx="5"/></g>
+<g fill="#e0f2fe" font-size="11" font-family="monospace"><text x="132" y="155">Air</text><text x="275" y="153">Air</text><text x="405" y="151">Air</text></g>
+<g transform="translate(43 116)"><circle cx="7" cy="-4" r="7" fill="#f6c490"/><path d="M0 0 L-15 8 -25 4 M-10 4 L-20 16 -29 15" fill="none" stroke="#facc15" stroke-width="6" stroke-linecap="round"/></g>
+</svg>
+<p>Swim through the course, collect triangles and visit air stations. Air restores normal swim speed. Low air slows the swimmer and triggers a warning.</p>
+<h3 style="margin-top:18px">Try an air route</h3>
+<p>Example rules use 12 seconds of air and free station refills. Triangles award points.</p>
+<div class="stats" id="airStats" aria-live="polite"></div>
+<div style="margin-top:10px;background:#0b1322;border-radius:5px;height:12px;overflow:hidden"><div id="airBar" style="height:100%;background:#38bdf8"></div></div>
+<p id="airMessage" aria-live="polite"></p>
+<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">
+<button id="swim">Swim 2 seconds</button><button id="refill">Refill at station</button><button id="airReset">Reset</button>
+</div>
+<aside>Concept simulator. Points remain available for the final score.</aside>
+</div>
+<h2>04 / Special rounds</h2>
+<p>Occasional variations on the familiar course, each with a clear rule.</p>
+<div class="grid" id="specials"></div>
+<h2>05 / Triangle-assisted jumps</h2>
+<div class="panel">
+<p>A proposed jump triangle gives one extra airborne jump. Ordinary score triangles keep their current behavior.</p>
+<svg viewBox="0 0 480 210" role="img" aria-label="A jump from the left platform collects a triangle in midair, then a second jump reaches the right platform" style="width:100%;max-width:760px;display:block;margin:auto">
+<rect width="480" height="210" rx="8" fill="#18263e"/>
+<path d="M0 163 H105 V183 H0 Z M365 132 H480 V154 H365 Z" fill="#64748b"/>
+<path d="M0 163 H105 M365 132 H480" stroke="#a5f3fc" stroke-width="4"/>
+<path d="M0 195 H480" stroke="#38bdf8" stroke-width="5"/>
+<path d="M87 156 Q146 39 217 92 Q288 9 386 126" fill="none" stroke="#67e8f9" stroke-width="3" stroke-dasharray="6 4"/>
+<path d="M217 80 L208 98 H226 Z" fill="#facc15" stroke="#fff3a0" stroke-width="2"/>
+<g fill="#e2e8f0" font-family="monospace" font-size="11">
+<text x="14" y="148">1. Jump</text><text x="160" y="117">2. Collect</text>
+<text x="254" y="37">3. Jump again</text><text x="374" y="118">4. Land</text>
+</g></svg>
+<p>Teach the extra jump over a safe gap first. Later, extend selected gaps so the second jump is required. Keep the original Classic Arena in Round 1.</p>
+<aside>Illustrative arc. Measure actual jump reach and test touch input before setting required gaps.</aside>
+</div>
+<h2>06 / Difficulty over time</h2>
+<div class="panel">
+<label for="round">Preview round <span id="roundNumber">3</span></label>
+<input id="round" type="range" min="1" max="20" value="3">
+<p id="roundDescription"></p>
+<canvas id="difficulty" width="480" height="220" aria-label="Illustration of difficulty progression"></canvas>
+<div class="stats" id="stats"></div>
+<aside>Proposed ramp: t = min(1, (round − 1) / 12). Landing width = 160 − 64t px, rounded to 8 px. Extra gap = min(48, 4 × (round − 1)) px. Hazard speed = 1 + 0.6t. Safe window = 1 − 0.45t seconds. Validate against actual player physics before using these targets.</aside>
+</div>
+<h2>07 / Round plan</h2>
+<div class="panel scroll">
+<table>
+<thead><tr><th>Rounds</th><th>Course changes</th><th>Challenge</th></tr></thead>
+<tbody>
+<tr><td>1–2</td><td>Broad decks and slow pistons</td><td>Teach jumping, climbing and moving hazards.</td></tr>
+<tr><td>3–4</td><td>Jungle vines of different lengths</td><td>Teach climbing and grip height above a safe deck, then require a swing and release.</td></tr>
+<tr><td>5–6</td><td>Snow and ice decks with reduced traction</td><td>Teach braking on a safe deck first. Add a slow moving platform in Round 6.</td></tr>
+<tr><td>7–8</td><td>Floor is Lava with warning vents</td><td>Cross solid islands above lava. Introduce one vent at a time, then pair it with a familiar obstacle.</td></tr>
+<tr><td>9–10</td><td>Suspended decks and moving platforms</td><td>Combine learned mechanics across wider gaps with recovery decks.</td></tr>
+<tr><td>11–12</td><td>Underwater course with air stations</td><td>The hardest new biome. Teach refill and low air speed on a short route before spacing stations farther apart.</td></tr>
+<tr><td>13+</td><td>Seeded mixes of familiar sections</td><td>Keep variety through layout and biome combinations after physical difficulty reaches its cap.</td></tr>
+</tbody></table></div>
+<h2>08 / Tuning rules</h2>
+<div class="panel scroll">
+<table>
+<thead><tr><th>Lever</th><th>Early rounds</th><th>Later rounds</th><th>Guardrail</th></tr></thead>
+<tbody>
+<tr><td>Landing width</td><td>160 px</td><td>96 px</td><td>Keep a broad landing after a new mechanic.</td></tr>
+<tr><td>Gap above baseline</td><td>0–12 px</td><td>Up to 48 px</td><td>Check against measured jump range with a margin.</td></tr>
+<tr><td>Moving hazards</td><td>Slow, one at a time</td><td>Up to 1.6× speed</td><td>Show a full movement cycle before commitment.</td></tr>
+<tr><td>Timing windows</td><td>1.0 s safe window</td><td>At least 0.55 s</td><td>Measure actual safe overlap for each obstacle.</td></tr>
+<tr><td>Combinations</td><td>One mechanic per section</td><td>Two familiar mechanics</td><td>Separate hard sections with safe decks.</td></tr>
+<tr><td>Biome changes</td><td>Teach one signature rule</td><td>Mix learned rules</td><td>Keep controls and collision cues consistent.</td></tr>
+</tbody></table>
+</div>
+</main>
+<script>
+const biomes=[
+{name:'Industrial Arena',round:'01–02',kind:0,desc:'Steel decks, warning stripes and slow pistons. Teach jumping and climbing on generous platforms.'},
+{name:'Jungle Ruins',round:'03–04',kind:1,desc:'Mossy stone, vines and staggered ledges. Introduce crumbling blocks with a visible warning.'},
+{name:'Snowy Harbor',round:'05–06',kind:2,desc:'Snow-covered peaks and ice floes. Slippery decks reward early braking, with normal grip on recovery platforms.'},
+{name:'Floor is Lava',round:'07–08',kind:3,desc:'Basalt islands above glowing lava. Vents warn before erupting, with safe decks between them.'},
+{name:'Sky Fortress',round:'09–10',kind:4,desc:'Clouds and suspended decks. Combine familiar moving platforms and wider gaps with safe checkpoints.'}
+];
+const specials=[
+{name:'Climbing Challenge',round:'VERTICAL',kind:1,mode:'climb',desc:'A short ascent across three ledges and two ropes. Collect optional triangles along the high route.'},
+{name:'Sprint Round',round:'SPEED',kind:0,mode:'sprint',desc:'Long decks and conveyors encourage momentum. Use a time bonus and clearly mark the finish.'},
+{name:'Obstacle Finale',round:'MIXED',kind:4,mode:'finale',desc:'A sequence of familiar hazards with rest decks between them. Reward clean execution with bonus triangles.'}
+];
+function draw(canvas,kind,mode='',level=0){
+const c=canvas.getContext('2d');c.imageSmoothingEnabled=false;
+const palettes=[
+['#18233e','#364861','#25364a','#64748b','#94a3b8','#38bdf8'],
+['#183d3d','#39665a','#304d41','#53684d','#99b86e','#46a6a0'],
+['#24466a','#6394b0','#42627e','#739bb1','#c3eafa','#6ed7ef'],
+['#3a2031','#744037','#392b36','#58414a','#a56a54','#fb6529'],
+['#31447b','#7897c3','#465b83','#687da8','#b9c6e9','#70c6ee'],
+['#123653','#205772','#23495d','#39768a','#75c5c9','#164660']
+];const [sky,far,dark,stone,edge,water]=palettes[kind];
+function rect(x,y,w,h,col){c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
+function poly(points,col){c.fillStyle=col;c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill()}
+let seed=41+kind*92;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
+rect(0,0,480,220,sky);rect(0,70,480,150,far);
+if(kind===4||kind===2){for(let i=0;i<12;i++){let x=rand()*480,y=25+rand()*85;rect(x,y,42,6,'#a4c4dd');rect(x+9,y-5,20,5,'#a4c4dd')}}
+for(let x=-20;x<500;x+=35){let h=28+rand()*65;
+if(kind===5){rect(x+8,140-h,5,h,dark);rect(x+16,145-h,4,h-5,stone)}
+else if(kind===1){rect(x+10,130-h,5,h,dark);rect(x,125-h,30,12,dark);rect(x+5,116-h,22,12,'#285541')}
+else if(kind===3){poly([[x-25,145],[x+15,130-h],[x+48,145]],dark);rect(x+10,132-h,12,4,'#e15c32')}
+else{rect(x,140-h,25,h+20,dark);for(let y=145-h;y<135;y+=12)rect(x+5,y,4,3,kind===0?'#d89943':edge);}}
+if(kind===0){rect(0,94,480,3,'#4d6077');for(let x=0;x<480;x+=80){rect(x,38,5,66,dark);rect(x-9,38,23,5,stone)}}
+if(kind===1){for(let x=15;x<480;x+=62){rect(x,0,4,55+rand()*45,'#446941');rect(x-4,28,11,5,'#77a956')}}
+if(kind===2){for(let x=0;x<480;x+=50)poly([[x,151],[x+17,116-rand()*20],[x+31,151]],'#9ac6db')}
+if(kind===3){for(let x=12;x<480;x+=61){rect(x,157,4,18,'#ff923d');rect(x-3,153,10,4,'#ffd069')}}
+function platform(x,y,w){rect(x,y,w,12,stone);rect(x,y,w,3,edge);rect(x+4,y+12,w-8,10,dark);
+for(let q=x+8;q<x+w-4;q+=14){rect(q,y+6,3,3,edge)}
+if(kind===0){for(let q=x+3;q<x+w-7;q+=14)poly([[q,y+3],[q+5,y+3],[q+1,y+7],[q-4,y+7]],'#eab84d')}
+if(kind===1)for(let q=x;q<x+w-5;q+=9)rect(q,y-3,8,4,'#80ac55');
+if(kind===2)for(let q=x;q<x+w-5;q+=12)poly([[q,y+2],[q+5,y+9],[q+8,y+2]],'#b8edff');
+}
+rect(0,185,480,35,water);for(let x=0;x<480;x+=14){rect(x,182+Math.round(Math.sin(x*.08)*2),14,3,kind===3?'#ffb84d':kind===5?'#39768a':'#a1e5ef')}
+let decks=mode==='climb'?[[0,158,95],[105,126,85],[205,94,85],[315,61,115]]:mode==='sprint'?[[0,155,160],[174,155,145],[335,150,145]]:mode==='finale'?[[0,151,85],[109,132,65],[200,150,78],[309,124,70],[404,145,76]]:[[0,151,105],[137,133,90],[260,150,83],[375,120,105]];
+if(level>0 && !mode){decks=[[0,151,100-level*1.5],[139+level*1.5,130,88-level],[263+level,150,78-level],[379,118,101]]}
+decks.forEach(([x,y,w])=>platform(x,y,w));
+if(mode==='climb'){[98,195,302].forEach((x,i)=>{let y=130-i*32;rect(x,y,3,31,'#c9a66a');for(let t=y;t<y+30;t+=7)rect(x-3,t,9,2,'#c9a66a')})}
+if(mode==='sprint'){[25,190,350].forEach(x=>{rect(x,151,90,4,'#eab84d');for(let t=x+5;t<x+80;t+=14)poly([[t,147],[t+5,147],[t+9,150],[t+5,153]],'#facc15')})}
+if(kind===0||mode==='finale'){rect(282,68,3,48,'#94a3b8');rect(271,112,27,12,'#eab84d');rect(268,116,33,4,'#475569')}
+if(kind===1&&!mode){for(let x=145;x<215;x+=12)rect(x,137,5,1,'#d4b98b')}
+if(kind===3){[112,238,353].forEach(x=>{rect(x,174,14,8,'#ffa633');rect(x+5,159,4,18,'#ff6831');rect(x+3,162,8,4,'#ffc45a')})}
+if(kind===4){rect(150,108,2,21,'#b4c5df');rect(144,108,15,3,'#b4c5df');rect(387,94,2,23,'#b4c5df')}
+decks.forEach(([x,y,w],i)=>{if(i>0){let tx=x+w/2;poly([[tx,y-19],[tx-5,y-9],[tx+5,y-9]],'#ffdf56');rect(tx-3,y-9,6,2,'#e4a52d')}});
+let px=mode==='climb'?230:65,py=mode==='climb'?94:151;
+rect(px-5,py-22,11,9,'#f4c28d');rect(px-6,py-25,13,5,'#f8d45d');rect(px-5,py-13,10,9,'#ef5350');rect(px-5,py-4,4,4,'#e2e8f0');rect(px+2,py-4,4,4,'#e2e8f0');
+}
+function cards(items,id){let target=document.getElementById(id);items.forEach(b=>{let card=document.createElement('article');card.className='card';let canvas=document.createElement('canvas');canvas.width=480;canvas.height=220;canvas.setAttribute('aria-label',b.name+' concept illustration');card.append(canvas);let copy=document.createElement('div');copy.className='copy';copy.innerHTML='<div class="tag">'+(b.mode?'SPECIAL / '+b.round:'ROUNDS '+b.round)+'</div><h3>'+b.name+'</h3><p>'+b.desc+'</p>';card.append(copy);target.append(card);draw(canvas,b.kind,b.mode)})}
+cards(biomes,'biomes');cards(specials,'specials');
+function update(){let r=+document.getElementById('round').value;let i=Math.min(4,Math.floor((r-1)/2)),tier=Math.min(1,(r-1)/12);let width=Math.round((160-64*tier)/8)*8,gap=Math.min(48,Math.max(0,(r-1)*4)),speed=(1+.6*tier).toFixed(2),window=(1-.45*tier).toFixed(2);
+document.getElementById('roundNumber').textContent=r;
+document.getElementById('roundDescription').textContent=(r>12?'Mixed trials':r>10?'Underwater':biomes[i].name)+' · '+(r>12?'Combine learned mechanics':r%2?'Introduce the biome rule':'Practice and combine')+'.';
+let canvas=document.getElementById('difficulty');draw(canvas,r>12?4:r>10?5:i,'',Math.round(tier*12));
+document.getElementById('stats').innerHTML=[[width+' px','Landing width'],['+'+gap+' px','Gap allowance'],[speed+'×','Hazard speed'],[window+' s','Safe window']].map(([v,k])=>'<div class="stat"><strong>'+v+'</strong><small>'+k+'</small></div>').join('');
+}
+document.getElementById('round').addEventListener('input',update);update();
+const grip=document.getElementById('grip');
+function swingVine(time){
+  const length=+grip.value;
+  const angle=Math.sin(time/650)*0.85;
+  const x=160+Math.sin(angle)*length, y=20+Math.cos(angle)*length;
+  const vine=document.getElementById('activeVine');
+  vine.setAttribute('x2',x);vine.setAttribute('y2',y);
+  document.getElementById('vinePlayer').setAttribute('transform','translate('+x+' '+y+')');
+  const reach=Math.sin(.85)*length;
+  document.getElementById('swingArc').setAttribute('d','M'+(160-reach)+' '+(20+Math.cos(.85)*length)+' A'+length+' '+length+' 0 0 0 '+(160+reach)+' '+(20+Math.cos(.85)*length));
+  requestAnimationFrame(swingVine);
+}
+function gripDescription(){
+  const low=+grip.value>=90;
+  document.getElementById('gripLabel').textContent=low?'Lower':'Higher';
+  document.getElementById('gripText').textContent=low?'A lower grip travels farther across the gap. Time the release toward the next vine.':'A high grip travels a shorter distance. Climb down for a longer swing.';
+}
+grip.addEventListener('input',gripDescription);gripDescription();requestAnimationFrame(swingVine);
+let airState;
+function resetAir(){
+  airState={air:12,position:0,points:0,collected:new Set(),used:new Set(),done:false};
+  renderAir('Start at the first air station. Swim toward the exit.');
+}
+const stations=[0,12,24,36,48], pickups=[5,11,17,23,29,35,41,47];
+function nearStation(){
+  return stations.find(s=>Math.abs(s-airState.position)<=2 && !airState.used.has(s));
+}
+function renderAir(message){
+  const s=airState, speed=s.air<=3?'Slow':'Normal';
+  document.getElementById('airStats').innerHTML=[[s.air+' s','Air left'],[s.points+' pts','Balance'],[s.position+'/48','Route'],[speed,'Swim speed']].map(([v,k])=>'<div class="stat"><strong>'+v+'</strong><small>'+k+'</small></div>').join('');
+  document.getElementById('airBar').style.width=(s.air/12*100)+'%';
+  document.getElementById('airBar').style.background=s.air<=3?'#fb7185':'#38bdf8';
+  document.getElementById('airMessage').textContent=message;
+  document.getElementById('swim').disabled=s.done;
+  document.getElementById('refill').disabled=s.done||nearStation()===undefined;
+}
+document.getElementById('swim').onclick=()=>{
+  const s=airState, seconds=Math.min(2,s.air);
+  const fastSeconds=s.air>3?Math.min(seconds,s.air-3):0;
+  const old=s.position;
+  s.position=Math.min(48,s.position+fastSeconds*3+(seconds-fastSeconds)*2);
+  s.air-=seconds;
+  pickups.forEach(p=>{if(p>old&&p<=s.position&&!s.collected.has(p)){s.collected.add(p);s.points+=5;}});
+  s.done=s.air<=0||s.position>=48;
+  renderAir(s.position>=48?'You reached the exit!':s.air<=0?'Air ran out. Reset to try again.':s.air<=3?'Low air. Swim to a station to recover.':'Swimming. Triangles along the route add 5 points each.');
+};
+document.getElementById('refill').onclick=()=>{
+  const station=nearStation();if(station===undefined)return;
+  airState.used.add(station);airState.air=12;renderAir('Station refill restored your air and normal speed.');
+};
+document.getElementById('airReset').onclick=resetAir;resetAir();
+</script>
+</body>
+</html>
