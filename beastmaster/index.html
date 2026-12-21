@@ -620,6 +620,20 @@
       text-align: center;
     }
     #screen-pause { z-index: 60; }
+    #screen-level-select { z-index: 50; }
+    #screen-level-select .pixel-panel { max-width: 820px; gap: 10px; justify-content: flex-start; }
+    .level-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 9px; flex-shrink: 0; }
+    .level-card {
+      display: flex; flex-direction: column; gap: 5px; text-align: left;
+      border: 2px solid #475569; background: #182030; color: #e2e8f0;
+      padding: 6px; border-radius: 7px; cursor: pointer; font: 11px/1.4 monospace;
+    }
+    .level-card canvas { width: 100%; aspect-ratio: 160/78; image-rendering: pixelated; border-radius: 3px; }
+    .level-card.selected { border-color: #4ade80; box-shadow: 0 0 8px #22c55e55; }
+    .level-card:disabled { cursor: default; color: #94a3b8; }
+    .level-card:disabled canvas { opacity: .68; }
+    .level-actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; }
+    .level-actions button:disabled { opacity: .45; cursor: default; }
     .mini-hud-btn:hover {
       border-color: #38bdf8;
       color: #38bdf8;
@@ -800,6 +814,7 @@
         <div class="title-banner">
           <h1>CHARLIE'S BEASTMASTER GAME</h1>
           <div class="subtitle-tag" id="setup-round-badge">ROUND 1 • GOAL: 150 PTS</div>
+          <button id="clear-level-choice" class="btn-subtle-reset hidden" type="button">USE NORMAL PLAY</button>
         </div>
 
         <!-- Continue Saved Run Banner (shown automatically if localStorage has an active run) -->
@@ -847,6 +862,7 @@
 
         <div style="display:flex; justify-content:center; gap:14px; flex-wrap:wrap;">
           <button id="btn-start-run" class="arcade-btn btn-green">PLAY ▶</button>
+          <button id="btn-level-select" class="arcade-btn">LEVEL SELECT</button>
           <button id="btn-open-leaderboard" class="arcade-btn">🏆 HIGH SCORES</button>
         </div>
       </div>
@@ -929,6 +945,25 @@
         <div class="title-banner"><h1>PAUSED</h1></div>
         <p class="controller-help">Press Start or Resume to continue.</p>
         <button id="btn-resume" class="arcade-btn btn-green">RESUME ▶</button>
+      </div>
+    </div>
+    <div id="screen-level-select" class="ui-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="level-select-title">
+      <div class="pixel-panel">
+        <div class="title-banner">
+          <h1 id="level-select-title">LEVEL SELECT</h1>
+          <div class="subtitle-tag" id="level-progress"></div>
+        </div>
+        <div class="controller-help">Reach each round to unlock it. Selected levels start a separate run.</div>
+        <div class="level-grid" id="level-grid"></div>
+        <div class="level-actions">
+          <button class="arcade-btn" id="level-prev">◀</button>
+          <span class="controller-help" id="level-page"></span>
+          <button class="arcade-btn" id="level-next">▶</button>
+        </div>
+        <div class="level-actions">
+          <button class="arcade-btn" id="level-back">BACK</button>
+          <button class="arcade-btn btn-green" id="level-use">SELECT ROUND</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1639,6 +1674,7 @@ const ATHLETES = [
 const LEADERBOARD_STORAGE_KEY = 'charlies_beastmaster_leaderboard_v5';
 const PLAYER_NAMES_STORAGE_KEY = 'charlies_beastmaster_player_names_v1';
 const FAMILY_SAVES_STORAGE_KEY = 'charlies_beastmaster_family_saves_v1';
+const LEVEL_PROGRESS_STORAGE_KEY = 'charlies_beastmaster_level_progress_v1';
 
 function loadSavedLeaderboard() {
   try {
@@ -1735,6 +1771,7 @@ function getFamilySaveSlot(athleteId) {
 }
 
 function saveActiveRunState(overrideRound = null) {
+  if (GameState.levelSelectRun) return;
   try {
     const saves = loadAllFamilySaves();
     const targetRound = overrideRound !== null ? overrideRound : GameState.round;
@@ -1751,6 +1788,7 @@ function saveActiveRunState(overrideRound = null) {
 }
 
 function clearActiveRunState(athleteId = GameState.selectedAthlete.id) {
+  if (GameState.levelSelectRun) return;
   try {
     const saves = loadAllFamilySaves();
     delete saves[String(athleteId)];
@@ -1758,36 +1796,22 @@ function clearActiveRunState(athleteId = GameState.selectedAthlete.id) {
   } catch (e) {}
 }
 
-function saveActiveRunState() {
-  try {
-    const payload = {
-      round: GameState.round,
-      cumulativeScore: GameState.totalTournamentScore,
-      doOverUsed: !GameState.sessionDoOverAvailable,
-      countryId: GameState.selectedCountry.code,
-      athleteId: GameState.selectedAthlete.id,
-      timestamp: Date.now()
-    };
-    localStorage.setItem(ACTIVE_RUN_STORAGE_KEY, JSON.stringify(payload));
-  } catch (e) {}
+let levelProgress = {};
+try {
+  const saved = JSON.parse(localStorage.getItem(LEVEL_PROGRESS_STORAGE_KEY) || '{}');
+  if (saved && typeof saved === 'object') levelProgress = saved;
+} catch (e) {}
+
+function highestReached(athleteId) {
+  const stored = Number(levelProgress[String(athleteId)]);
+  const slot = getFamilySaveSlot(athleteId);
+  return Math.max(1, Number.isSafeInteger(stored) ? stored : 1, slot ? Math.floor(slot.round) : 1);
 }
 
-function loadActiveRunState() {
-  try {
-    const raw = localStorage.getItem(ACTIVE_RUN_STORAGE_KEY);
-    if (!raw) return null;
-    const data = JSON.parse(raw);
-    if (!data || typeof data.round !== 'number' || data.round < 1) return null;
-    return data;
-  } catch (e) {
-    return null;
-  }
-}
-
-function clearActiveRunState() {
-  try {
-    localStorage.removeItem(ACTIVE_RUN_STORAGE_KEY);
-  } catch (e) {}
+function recordReachedRound(athleteId, round) {
+  const highest = Math.max(highestReached(athleteId), round);
+  levelProgress[String(athleteId)] = highest;
+  try { localStorage.setItem(LEVEL_PROGRESS_STORAGE_KEY, JSON.stringify(levelProgress)); } catch (e) {}
 }
 
 function getRoundGoal(round) {
@@ -1815,6 +1839,7 @@ const GameState = {
   playerName: '',
   sessionDoOverAvailable: true, // Strictly 1 Do-Over for the ENTIRE multi-round run
   isDoOverAttempt: false,
+  levelSelectRun: false,
   run1Data: null,
   leaderboard: loadSavedLeaderboard()
 };
@@ -3958,6 +3983,135 @@ class BeastmasterScene extends Phaser.Scene {
 // ----------------------------------------------------------------------------
 let phaserGame = null;
 let setupInitialized = false;
+let chosenStartRound = 1;
+let levelSelectionActive = false;
+let highlightedLevel = 1;
+let levelPage = 0;
+const LEVELS_PER_PAGE = 12;
+
+function drawLevelThumbnail(canvas, round) {
+  const ctx = canvas.getContext('2d');
+  const biome = BeastmasterBiomes.forRound(round);
+  const palettes = {
+    industrial: ['#182238', '#34465c', '#64748b', '#94a3b8', '#38bdf8'],
+    jungle: ['#163c38', '#38634d', '#53684d', '#9cc76a', '#46a6a0'],
+    snow: ['#29486b', '#7197b1', '#739bb1', '#c4efff', '#6ed7ef'],
+    lava: ['#392337', '#754237', '#58414a', '#ffa34b', '#f97316'],
+    sky: ['#304577', '#799bc8', '#687da8', '#c7d8f7', '#70c6ee'],
+    underwater: ['#103450', '#22617a', '#548e9b', '#74dbd5', '#164660']
+  };
+  const [sky, far, rock, edge, fluid] = palettes[biome];
+  canvas.width = 160; canvas.height = 78;
+  ctx.imageSmoothingEnabled = false;
+  const rect = (x, y, w, h, color) => {
+    ctx.fillStyle = color; ctx.fillRect(x, y, w, h);
+  };
+  const triangle = (x, y, size, color) => {
+    ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(x, y - size);
+    ctx.lineTo(x - size / 2, y); ctx.lineTo(x + size / 2, y); ctx.fill();
+  };
+  rect(0, 0, 160, 78, sky);
+  rect(0, 27, 160, 51, far);
+  for (let x = -5; x < 165; x += 20) {
+    const h = 12 + ((x * 13 + 100) % 19);
+    if (biome === 'snow' || biome === 'lava' || biome === 'sky') {
+      triangle(x + 8, 57, h + 12, rock);
+      triangle(x + 8, 57 - (h + 12) * .64, (h + 12) * .36, edge);
+    } else {
+      rect(x + 5, 52 - h, 5, h + 10, rock);
+      rect(x, 48 - h, biome === 'jungle' ? 17 : 12, 6, edge);
+    }
+  }
+  rect(0, 68, 160, 10, fluid);
+  for (const [x, y, w] of [[0, 55, 44], [57, 44, 39], [110, 52, 50]]) {
+    rect(x, y, w, 12, rock); rect(x, y, w, 3, edge);
+    for (let p = x + 5; p < x + w; p += 9) rect(p, y + 6, 3, 2, edge);
+  }
+  if (biome === 'jungle') {
+    rect(48, 5, 2, 43, '#a3c76b'); rect(101, 3, 2, 39, '#a3c76b');
+  }
+  if (biome === 'lava') {
+    triangle(51, 68, 12, '#ffb84d'); triangle(103, 68, 15, '#ffb84d');
+  }
+  if (biome === 'underwater') {
+    for (const [x, y] of [[46, 30], [103, 38]]) {
+      rect(x, y, 7, 13, '#38bdf8'); rect(x + 2, y + 2, 2, 8, '#a5f3fc');
+    }
+  }
+  triangle(76, 40, 8, '#facc15');
+  triangle(134, 48, 8, '#facc15');
+  rect(19, 42, 8, 6, '#f6c490'); rect(18, 39, 10, 3, '#facc15');
+  rect(19, 48, 8, 5, '#ef5350');
+}
+
+function renderLevelSelect() {
+  const athlete = GameState.selectedAthlete;
+  const highest = highestReached(athlete.id);
+  const total = Math.max(12, highest + 5);
+  const pages = Math.ceil(total / LEVELS_PER_PAGE);
+  levelPage = Math.max(0, Math.min(levelPage, pages - 1));
+  document.getElementById('level-progress').textContent = athlete.name + ' • REACHED ROUND ' + highest;
+  document.getElementById('level-page').textContent = (levelPage + 1) + ' / ' + pages;
+  document.getElementById('level-prev').disabled = levelPage === 0;
+  document.getElementById('level-next').disabled = levelPage >= pages - 1;
+  const grid = document.getElementById('level-grid');
+  grid.replaceChildren();
+  const first = levelPage * LEVELS_PER_PAGE + 1;
+  for (let round = first; round < first + LEVELS_PER_PAGE && round <= total; round++) {
+    const biome = BeastmasterBiomes.forRound(round);
+    const title = BeastmasterBiomes.specialTitle(round, biome) || BeastmasterBiomes.names[biome];
+    const card = document.createElement('button');
+    card.className = 'level-card' + (round === highlightedLevel ? ' selected' : '');
+    card.disabled = round > highest;
+    card.setAttribute('aria-pressed', String(round === highlightedLevel));
+    const art = document.createElement('canvas');
+    art.setAttribute('aria-hidden', 'true');
+    drawLevelThumbnail(art, round);
+    const label = document.createElement('strong');
+    label.textContent = 'ROUND ' + round;
+    const name = document.createElement('span');
+    name.textContent = title;
+    const status = document.createElement('span');
+    status.textContent = round > highest ? '🔒 LOCKED' : '✓ UNLOCKED';
+    status.style.color = round > highest ? '#94a3b8' : '#4ade80';
+    card.append(art, label, name, status);
+    card.addEventListener('click', () => {
+      highlightedLevel = round;
+      grid.querySelectorAll('.level-card').forEach(el => {
+        el.classList.remove('selected'); el.setAttribute('aria-pressed', 'false');
+      });
+      card.classList.add('selected'); card.setAttribute('aria-pressed', 'true');
+      document.getElementById('level-use').textContent = 'SELECT ROUND ' + round;
+      document.getElementById('level-use').disabled = false;
+    });
+    grid.appendChild(card);
+  }
+  document.getElementById('level-use').textContent = 'SELECT ROUND ' + highlightedLevel;
+  document.getElementById('level-use').disabled =
+    highlightedLevel > highest || highlightedLevel < first || highlightedLevel >= first + LEVELS_PER_PAGE;
+  document.querySelector('#screen-level-select .pixel-panel').scrollTop = 0;
+}
+
+function openLevelSelect() {
+  highlightedLevel = levelSelectionActive ? chosenStartRound : highestReached(GameState.selectedAthlete.id);
+  levelPage = Math.floor((highlightedLevel - 1) / LEVELS_PER_PAGE);
+  renderLevelSelect();
+  document.getElementById('screen-level-select').classList.remove('hidden');
+  document.querySelector('#level-grid .selected')?.focus();
+}
+
+function closeLevelSelect() {
+  document.getElementById('screen-level-select').classList.add('hidden');
+  document.getElementById('btn-level-select').focus();
+}
+
+function updateSelectedLevelUI() {
+  document.getElementById('setup-round-badge').textContent =
+    'ROUND ' + chosenStartRound + ' • GOAL: ' + getRoundGoal(chosenStartRound) + ' PTS';
+  document.getElementById('btn-start-run').textContent =
+    levelSelectionActive ? 'PLAY ROUND ' + chosenStartRound + ' ▶' : 'PLAY ▶';
+  document.getElementById('clear-level-choice').classList.toggle('hidden', !levelSelectionActive);
+}
 
 function isRunPlaying() {
   const scene = phaserGame && phaserGame.scene.getScene('BeastmasterScene');
@@ -4036,6 +4190,11 @@ function selectCountryByCode(code) {
 function selectAthleteById(id) {
   const athlete = ATHLETES.find((a) => a.id === id);
   if (!athlete) return;
+  if (GameState.selectedAthlete.id !== id) {
+    chosenStartRound = 1;
+    levelSelectionActive = false;
+    updateSelectedLevelUI();
+  }
   GameState.selectedAthlete = athlete;
   const nameBadge = document.getElementById('selected-athlete-name');
   if (nameBadge) nameBadge.textContent = athlete.name;
@@ -4228,6 +4387,7 @@ function startActiveRun(isDoOver) {
   gamePaused = false;
   document.getElementById('screen-pause').classList.add('hidden');
   GameState.isDoOverAttempt = isDoOver;
+  recordReachedRound(GameState.selectedAthlete.id, GameState.round);
   if (isDoOver) {
     GameState.sessionDoOverAvailable = false;
   }
@@ -4315,6 +4475,7 @@ function showFinalRoundSummary(result, usedDoOver) {
 
   // Persist this specific family member's progress immediately when advancing or clear their slot on Game Over
   if (passed) {
+    recordReachedRound(GameState.selectedAthlete.id, GameState.round + 1);
     saveActiveRunState(GameState.round + 1);
   } else {
     clearActiveRunState(GameState.selectedAthlete.id);
@@ -4363,12 +4524,15 @@ function showFinalRoundSummary(result, usedDoOver) {
 function resetToSetupScreen() {
   clearAllTouchInputs();
   clearActiveRunState(GameState.selectedAthlete.id);
+  GameState.levelSelectRun = false;
+  levelSelectionActive = false;
+  chosenStartRound = 1;
   GameState.round = 1;
   GameState.totalTournamentScore = 0;
   GameState.sessionDoOverAvailable = true;
   GameState.isDoOverAttempt = false;
   GameState.run1Data = null;
-  document.getElementById('setup-round-badge').textContent = `ROUND 1 • GOAL: ${getRoundGoal(1)} PTS`;
+  updateSelectedLevelUI();
   document.getElementById('confirm-reset-bar').classList.add('hidden');
   document.getElementById('screen-round-end').classList.add('hidden');
   refreshAthleteSaveBadges();
@@ -4397,9 +4561,34 @@ function refreshResumeBannerUI() {
 
 function bindAppEvents() {
   initSetupUI();
+  document.getElementById('btn-level-select').addEventListener('click', openLevelSelect);
+  document.getElementById('clear-level-choice').addEventListener('click', () => {
+    chosenStartRound = 1;
+    levelSelectionActive = false;
+    updateSelectedLevelUI();
+  });
+  document.getElementById('level-back').addEventListener('click', closeLevelSelect);
+  document.getElementById('level-prev').addEventListener('click', () => {
+    levelPage--; renderLevelSelect();
+  });
+  document.getElementById('level-next').addEventListener('click', () => {
+    levelPage++; renderLevelSelect();
+  });
+  document.getElementById('level-use').addEventListener('click', () => {
+    if (highlightedLevel > highestReached(GameState.selectedAthlete.id)) return;
+    chosenStartRound = highlightedLevel;
+    levelSelectionActive = true;
+    updateSelectedLevelUI();
+    closeLevelSelect();
+  });
   document.getElementById('btn-pause').addEventListener('click', () => setGamePaused(true));
   document.getElementById('btn-resume').addEventListener('click', () => setGamePaused(false));
   window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' &&
+      !document.getElementById('screen-level-select').classList.contains('hidden')) {
+      closeLevelSelect();
+      return;
+    }
     if (event.key === 'Escape' && !event.repeat && isRunPlaying()) setGamePaused(!gamePaused);
   });
   GamepadControls.start({
@@ -4407,6 +4596,7 @@ function bindAppEvents() {
     start: () => {
       if (isRunPlaying()) setGamePaused(!gamePaused);
       else if (!document.getElementById('screen-setup').classList.contains('hidden') &&
+        document.getElementById('screen-level-select').classList.contains('hidden') &&
         document.getElementById('screen-leaderboard').classList.contains('hidden')) {
         document.getElementById('btn-start-run').click();
       }
@@ -4414,6 +4604,7 @@ function bindAppEvents() {
     back: (menuId) => {
       if (menuId === 'screen-pause') setGamePaused(false);
       if (menuId === 'screen-leaderboard') document.getElementById('btn-close-leaderboard').click();
+      if (menuId === 'screen-level-select') closeLevelSelect();
     }
   });
   // Auto-select the most recently played family member if they have an active save
@@ -4442,6 +4633,7 @@ function bindAppEvents() {
     SFX.triangleHit();
     selectCountryByCode(saved.countryId);
     GameState.round = saved.round;
+    GameState.levelSelectRun = false;
     GameState.totalTournamentScore = saved.cumulativeScore || 0;
     GameState.sessionDoOverAvailable = !saved.doOverUsed;
     GameState.isDoOverAttempt = false;
@@ -4474,7 +4666,8 @@ function bindAppEvents() {
     rememberPlayerName(GameState.playerName);
     SFX.ensureContext();
     SFX.triangleHit();
-    GameState.round = 1;
+    GameState.round = levelSelectionActive ? chosenStartRound : 1;
+    GameState.levelSelectRun = levelSelectionActive;
     GameState.totalTournamentScore = 0;
     GameState.sessionDoOverAvailable = true;
     GameState.isDoOverAttempt = false;
@@ -4484,7 +4677,8 @@ function bindAppEvents() {
   });
 
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !document.getElementById('screen-setup').classList.contains('hidden')) {
+    if (e.key === 'Enter' && !document.getElementById('screen-setup').classList.contains('hidden') &&
+      document.getElementById('screen-level-select').classList.contains('hidden')) {
       document.getElementById('btn-start-run').click();
     }
   });
